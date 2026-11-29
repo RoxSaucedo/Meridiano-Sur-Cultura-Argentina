@@ -162,6 +162,17 @@ export function formatFirebaseAuthError(error: unknown): FirebaseDiagnostic {
           'Firebase rechazó la configuración o el dominio del proyecto en este entorno. Revisá los detalles técnicos abajo o continuá con un perfil local.',
       };
     default:
+      if (
+        code.includes('requests-from-referer') ||
+        rawMessage.toLowerCase().includes('requests from referer')
+      ) {
+        return {
+          code,
+          rawMessage,
+          isEnvironmentBlocked: true,
+          message: `La clave API de Firebase bloqueó el sitio "${currentHost}". En Google Cloud Console > Credenciales > Browser key > Restricciones de sitios web, agregá "https://${currentHost}/*".`,
+        };
+      }
       return {
         code,
         rawMessage,

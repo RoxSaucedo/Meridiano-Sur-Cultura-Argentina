@@ -1,6 +1,12 @@
-export type CultureCategory = 'libros' | 'cine' | 'teatro' | 'musica' | 'espacios';
+export type CultureCategory =
+  | 'libros'
+  | 'cine'
+  | 'teatro'
+  | 'musica'
+  | 'espacios'
+  | 'eventos';
 
-export type CultureEra = 'clasicos' | 'contemporaneo' | 'imperdibles';
+export type CultureEra = 'clasicos' | 'contemporaneo' | 'under' | 'imperdibles';
 
 export interface CultureItem {
   id: string;
@@ -24,6 +30,8 @@ export interface CultureItem {
   isUserSubmitted?: boolean;
   authorUid?: string;
   authorName?: string;
+  authorProvincia?: string;
+  likesCount?: number;
 }
 
 export interface CulturalDossier {
@@ -56,6 +64,7 @@ export interface FederalRoute {
 export interface UserProfile {
   uid: string;
   displayName: string;
-  province: string;
-  favoriteDiscipline: CultureCategory;
+  provincia: string;
+  disciplinaFavorita: CultureCategory;
+  bioBreve: string;
 }

@@ -1,37 +1,84 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { CATEGORY_META } from '../data/cultureCatalog';
+import { ARGENTINE_PROVINCES, CATEGORY_META } from '../data/cultureCatalog';
 import { CultureCategory, CultureEra, CultureItem } from '../types/culture';
 
 interface SuggestModalProps {
   isOpen: boolean;
   isAuthenticated: boolean;
+  isCloudAuthenticated?: boolean;
   authorName: string | null;
+  authorProvincia: string | null;
+  editingItem: CultureItem | null;
   onClose: () => void;
   onOpenAuth: () => void;
-  onAddRecommendation: (item: CultureItem) => Promise<void>;
+  onPublishRecommendation: (item: CultureItem) => Promise<void>;
+  onUpdateRecommendation: (item: CultureItem) => Promise<void>;
 }
 
 export function SuggestModal({
   isOpen,
   isAuthenticated,
+  isCloudAuthenticated = true,
   authorName,
+  authorProvincia,
+  editingItem,
   onClose,
   onOpenAuth,
-  onAddRecommendation,
+  onPublishRecommendation,
+  onUpdateRecommendation,
 }: SuggestModalProps) {
   const [title, setTitle] = useState('');
-  const [creator, setCreator] = useState('');
   const [category, setCategory] = useState<CultureCategory>('libros');
-  const [era, setEra] = useState<CultureEra>('contemporaneo');
-  const [year, setYear] = useState('2024');
+  const [creator, setCreator] = useState('');
   const [province, setProvince] = useState('CABA');
-  const [location, setLocation] = useState('');
+  const [cityDetail, setCityDetail] = useState('');
+  const [yearPeriod, setYearPeriod] = useState('');
+  const [era, setEra] = useState<CultureEra>('contemporaneo');
   const [genre, setGenre] = useState('');
   const [whereToExperience, setWhereToExperience] = useState('');
   const [summary, setSummary] = useState('');
+  const [pullQuote, setPullQuote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (editingItem) {
+      setTitle(editingItem.title);
+      setCategory(editingItem.category);
+      setCreator(editingItem.creator);
+      setProvince(
+        ARGENTINE_PROVINCES.includes(editingItem.province) ? editingItem.province : 'CABA'
+      );
+      setCityDetail(editingItem.location !== editingItem.province ? editingItem.location : '');
+      setYearPeriod(
+        editingItem.yearLabel || (editingItem.year > 0 ? String(editingItem.year) : '')
+      );
+      setEra(editingItem.era);
+      setGenre(editingItem.genre);
+      setWhereToExperience(editingItem.whereToExperience);
+      setSummary(editingItem.summary);
+      setPullQuote(editingItem.pullQuote ?? '');
+    } else {
+      setTitle('');
+      setCategory('libros');
+      setCreator('');
+      setProvince(
+        authorProvincia && ARGENTINE_PROVINCES.includes(authorProvincia)
+          ? authorProvincia
+          : 'CABA'
+      );
+      setCityDetail('');
+      setYearPeriod('');
+      setEra('contemporaneo');
+      setGenre('');
+      setWhereToExperience('');
+      setSummary('');
+      setPullQuote('');
+    }
+    setError('');
+  }, [isOpen, editingItem, authorProvincia]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -44,6 +91,9 @@ export function SuggestModal({
 
   if (!isOpen) return null;
 
+  const trimmedSummary = summary.trim();
+  const summaryLength = trimmedSummary.length;
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!isAuthenticated) {
@@ -54,51 +104,67 @@ export function SuggestModal({
 
     const cleanTitle = title.trim();
     const cleanCreator = creator.trim();
-    const cleanSummary = summary.trim();
 
-    if (cleanTitle.length < 2 || cleanCreator.length < 2 || cleanSummary.length < 5) {
-      setError('Completá el título (mín. 2 caracteres), la autoría y una reseña de al menos 5 caracteres.');
+    if (cleanTitle.length < 2) {
+      setError('Ingresá el título de la obra, espacio o evento (mínimo 2 caracteres).');
+      return;
+    }
+    if (cleanCreator.length < 2) {
+      setError('Indicá el creador, autor, director, sala o espacio (mínimo 2 caracteres).');
+      return;
+    }
+    if (summaryLength < 30 || summaryLength > 600) {
+      setError('Tu reseña personal debe tener entre 30 y 600 caracteres.');
       return;
     }
 
-    const parsedYear = Number.parseInt(year, 10);
-    const validYear =
-      Number.isFinite(parsedYear) && parsedYear >= 1810 && parsedYear <= 2030 ? parsedYear : 2024;
-    const prefix = CATEGORY_META[category].codePrefix;
+    const cleanYearInput = yearPeriod.trim().slice(0, 40);
+    const matchedDigits = cleanYearInput.match(/\b(18\d{2}|19\d{2}|20[0-3]\d)\b/);
+    const parsedYear = matchedDigits ? Number.parseInt(matchedDigits[1], 10) : 0;
+    const validYear = parsedYear >= 1810 && parsedYear <= 2030 ? parsedYear : 0;
 
-    const newItem: CultureItem = {
-      id: `rec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      accessionCode: `AR-${prefix}-COM`,
+    const prefix = CATEGORY_META[category].codePrefix;
+    const cleanLocation = (cityDetail.trim() || province).slice(0, 80);
+
+    const payloadItem: CultureItem = {
+      id: editingItem
+        ? editingItem.id
+        : `rec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      accessionCode: editingItem ? editingItem.accessionCode : `AR-${prefix}-COM`,
       title: cleanTitle.slice(0, 120),
-      creator: cleanCreator.slice(0, 100),
-      year: validYear,
       category,
+      creator: cleanCreator.slice(0, 100),
+      province: province.slice(0, 60),
+      location: cleanLocation,
+      year: validYear,
+      yearLabel: cleanYearInput,
       era,
       genre: (genre.trim() || CATEGORY_META[category].singular).slice(0, 80),
-      location: (location.trim() || province.trim() || 'Argentina').slice(0, 80),
-      province: (province.trim() || 'Argentina').slice(0, 60),
-      summary: cleanSummary.slice(0, 400),
-      editorialEssay: cleanSummary.slice(0, 1500),
+      summary: trimmedSummary.slice(0, 600),
+      editorialEssay: trimmedSummary.slice(0, 600),
       whereToExperience: (
-        whereToExperience.trim() || 'Consultar programación local, librerías y circuitos culturales.'
+        whereToExperience.trim() ||
+        `Disponible en circuitos culturales, salas o librerías de ${cleanLocation}.`
       ).slice(0, 250),
+      pullQuote: pullQuote.trim().slice(0, 300),
       isUserSubmitted: true,
-      authorName: (authorName || 'Lector argentino').slice(0, 80),
+      authorUid: editingItem?.authorUid,
+      authorName: (editingItem?.authorName || authorName || 'Lector argentino').slice(0, 80),
+      authorProvincia: (editingItem?.authorProvincia || authorProvincia || province).slice(0, 60),
+      likesCount: editingItem?.likesCount ?? 0,
     };
 
     setSubmitting(true);
     setError('');
     try {
-      await onAddRecommendation(newItem);
-      setTitle('');
-      setCreator('');
-      setLocation('');
-      setGenre('');
-      setWhereToExperience('');
-      setSummary('');
+      if (editingItem) {
+        await onUpdateRecommendation(payloadItem);
+      } else {
+        await onPublishRecommendation(payloadItem);
+      }
       onClose();
     } catch {
-      setError('No se pudo publicar la recomendación en este momento. Verificá tu conexión.');
+      setError('No se pudo guardar la recomendación en este momento. Verificá tu conexión.');
     } finally {
       setSubmitting(false);
     }
@@ -116,7 +182,7 @@ export function SuggestModal({
         className="w-full max-w-xl max-h-[90vh] overflow-y-auto bg-white border border-[#B4D2EE] rounded-sm shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="h-1 w-full flex" aria-hidden="true">
+        <div className="h-1.5 w-full flex" aria-hidden="true">
           <span className="flex-1 bg-[#6CB4EE]" />
           <span className="flex-1 bg-white" />
           <span className="flex-1 bg-[#6CB4EE]" />
@@ -125,10 +191,10 @@ export function SuggestModal({
         <div className="px-6 py-4 border-b border-[#DCEBFA] bg-[#F5F9FD] flex items-center justify-between gap-4">
           <div>
             <p className="text-xs uppercase tracking-widest text-[#0B5394] font-semibold">
-              Archivo Comunitario
+              {isCloudAuthenticated ? 'Archivo Comunitario' : 'Borrador Local'}
             </p>
             <h2 id="suggest-title" className="font-serif text-2xl font-semibold text-[#0B2239]">
-              Sugerir una obra argentina
+              {editingItem ? 'Editar mi recomendación' : 'Publicar recomendación'}
             </h2>
           </div>
           <button
@@ -144,8 +210,8 @@ export function SuggestModal({
         {!isAuthenticated ? (
           <div className="p-6 space-y-4">
             <p className="text-sm text-[#3A546E] leading-relaxed">
-              Para publicar recomendaciones en el archivo compartido de Meridiano Sur necesitás una
-              cuenta gratuita. Así tu aporte queda firmado con tu nombre y podés editarlo o
+              Para publicar recomendaciones en el catálogo compartido de Meridiano Sur necesitás
+              crear tu cuenta gratuita. Así cada aporte lleva tu firma y podés editarlo o
               eliminarlo cuando quieras.
             </p>
             <div className="flex items-center justify-end gap-3 pt-2">
@@ -179,13 +245,30 @@ export function SuggestModal({
               </p>
             )}
 
+            <div>
+              <label htmlFor="sug-title" className="block text-xs font-medium text-[#3A546E] mb-1">
+                Título de la obra / espacio / evento *
+              </label>
+              <input
+                id="sug-title"
+                type="text"
+                required
+                minLength={2}
+                maxLength={120}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Ej. Cometierra, Festival Internacional de Cine de Mar del Plata..."
+                className="w-full px-3 py-2 text-sm bg-white border border-[#C5DCF2] rounded-sm text-[#0B2239] focus:outline-none focus:border-[#0B5394]"
+              />
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label
                   htmlFor="sug-category"
                   className="block text-xs font-medium text-[#3A546E] mb-1"
                 >
-                  Disciplina
+                  Disciplina *
                 </label>
                 <select
                   id="sug-category"
@@ -198,12 +281,13 @@ export function SuggestModal({
                   <option value="teatro">Teatro</option>
                   <option value="musica">Música</option>
                   <option value="espacios">Arte y Espacios</option>
+                  <option value="eventos">Eventos y Ciclos</option>
                 </select>
               </div>
 
               <div>
                 <label htmlFor="sug-era" className="block text-xs font-medium text-[#3A546E] mb-1">
-                  Enfoque
+                  Enfoque o etiqueta
                 </label>
                 <select
                   id="sug-era"
@@ -211,65 +295,29 @@ export function SuggestModal({
                   onChange={(e) => setEra(e.target.value as CultureEra)}
                   className="w-full px-3 py-2 text-sm bg-white border border-[#C5DCF2] rounded-sm text-[#0B2239]"
                 >
+                  <option value="clasicos">Clásicos esenciales</option>
                   <option value="contemporaneo">Contemporáneo</option>
-                  <option value="clasicos">Clásico esencial</option>
-                  <option value="imperdibles">Imperdible</option>
+                  <option value="under">Independiente / Under</option>
+                  <option value="imperdibles">Imperdibles</option>
                 </select>
               </div>
             </div>
 
             <div>
-              <label htmlFor="sug-title" className="block text-xs font-medium text-[#3A546E] mb-1">
-                Título de la obra o espacio *
+              <label htmlFor="sug-creator" className="block text-xs font-medium text-[#3A546E] mb-1">
+                Creador / Autor / Director / Sala o Espacio *
               </label>
               <input
-                id="sug-title"
+                id="sug-creator"
                 type="text"
                 required
                 minLength={2}
-                maxLength={120}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ej. Cometierra, Los rubios, Teatro El Círculo..."
-                className="w-full px-3 py-2 text-sm bg-white border border-[#C5DCF2] rounded-sm text-[#0B2239]"
+                maxLength={100}
+                value={creator}
+                onChange={(e) => setCreator(e.target.value)}
+                placeholder="Ej. Dolores Reyes / Centro Cultural Recoleta"
+                className="w-full px-3 py-2 text-sm bg-white border border-[#C5DCF2] rounded-sm text-[#0B2239] focus:outline-none focus:border-[#0B5394]"
               />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="sm:col-span-2">
-                <label
-                  htmlFor="sug-creator"
-                  className="block text-xs font-medium text-[#3A546E] mb-1"
-                >
-                  Autoría / Dirección / Artista *
-                </label>
-                <input
-                  id="sug-creator"
-                  type="text"
-                  required
-                  minLength={2}
-                  maxLength={100}
-                  value={creator}
-                  onChange={(e) => setCreator(e.target.value)}
-                  placeholder="Ej. Dolores Reyes"
-                  className="w-full px-3 py-2 text-sm bg-white border border-[#C5DCF2] rounded-sm text-[#0B2239]"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="sug-year" className="block text-xs font-medium text-[#3A546E] mb-1">
-                  Año
-                </label>
-                <input
-                  id="sug-year"
-                  type="number"
-                  min={1810}
-                  max={2030}
-                  value={year}
-                  onChange={(e) => setYear(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white border border-[#C5DCF2] rounded-sm text-[#0B2239] font-mono tabular-nums"
-                />
-              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -278,25 +326,57 @@ export function SuggestModal({
                   htmlFor="sug-province"
                   className="block text-xs font-medium text-[#3A546E] mb-1"
                 >
-                  Provincia / Ciudad
+                  Provincia *
                 </label>
-                <input
+                <select
                   id="sug-province"
-                  type="text"
-                  maxLength={60}
                   value={province}
                   onChange={(e) => setProvince(e.target.value)}
-                  placeholder="Ej. Santa Fe, Córdoba, CABA"
+                  className="w-full px-3 py-2 text-sm bg-white border border-[#C5DCF2] rounded-sm text-[#0B2239]"
+                >
+                  {ARGENTINE_PROVINCES.map((prov) => (
+                    <option key={prov} value={prov}>
+                      {prov}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="sug-city" className="block text-xs font-medium text-[#3A546E] mb-1">
+                  Ciudad o barrio (opcional)
+                </label>
+                <input
+                  id="sug-city"
+                  type="text"
+                  maxLength={80}
+                  value={cityDetail}
+                  onChange={(e) => setCityDetail(e.target.value)}
+                  placeholder="Ej. San Telmo, Nueva Córdoba, Rosario"
+                  className="w-full px-3 py-2 text-sm bg-white border border-[#C5DCF2] rounded-sm text-[#0B2239]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="sug-year" className="block text-xs font-medium text-[#3A546E] mb-1">
+                  Año o período (opcional)
+                </label>
+                <input
+                  id="sug-year"
+                  type="text"
+                  maxLength={40}
+                  value={yearPeriod}
+                  onChange={(e) => setYearPeriod(e.target.value)}
+                  placeholder="Ej. 2019, Década del 80, Anual"
                   className="w-full px-3 py-2 text-sm bg-white border border-[#C5DCF2] rounded-sm text-[#0B2239]"
                 />
               </div>
 
               <div>
-                <label
-                  htmlFor="sug-genre"
-                  className="block text-xs font-medium text-[#3A546E] mb-1"
-                >
-                  Género
+                <label htmlFor="sug-genre" className="block text-xs font-medium text-[#3A546E] mb-1">
+                  Género o formato (opcional)
                 </label>
                 <input
                   id="sug-genre"
@@ -304,7 +384,7 @@ export function SuggestModal({
                   maxLength={80}
                   value={genre}
                   onChange={(e) => setGenre(e.target.value)}
-                  placeholder="Ej. Novela, Documental, Drama"
+                  placeholder="Ej. Feria editorial, Teatro físico, Novela"
                   className="w-full px-3 py-2 text-sm bg-white border border-[#C5DCF2] rounded-sm text-[#0B2239]"
                 />
               </div>
@@ -312,7 +392,7 @@ export function SuggestModal({
 
             <div>
               <label htmlFor="sug-where" className="block text-xs font-medium text-[#3A546E] mb-1">
-                Dónde leer, ver o visitar
+                Dónde leer, ver o visitar (opcional)
               </label>
               <input
                 id="sug-where"
@@ -320,24 +400,48 @@ export function SuggestModal({
                 maxLength={250}
                 value={whereToExperience}
                 onChange={(e) => setWhereToExperience(e.target.value)}
-                placeholder="Ej. Librerías independientes, CINE.AR, Teatro San Martín..."
+                placeholder="Ej. Librerías independientes, CINE.AR, Teatro El Círculo..."
                 className="w-full px-3 py-2 text-sm bg-white border border-[#C5DCF2] rounded-sm text-[#0B2239]"
               />
             </div>
 
             <div>
-              <label htmlFor="sug-summary" className="block text-xs font-medium text-[#3A546E] mb-1">
-                Por qué la recomendás *
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="sug-summary" className="block text-xs font-medium text-[#3A546E]">
+                  Por qué la recomendás (reseña personal) *
+                </label>
+                <span
+                  className={`font-mono text-[11px] tabular-nums ${
+                    summaryLength < 30 ? 'text-[#8A5E00]' : 'text-[#526D88]'
+                  }`}
+                >
+                  {summaryLength}/600 (mín. 30)
+                </span>
+              </div>
               <textarea
                 id="sug-summary"
-                rows={3}
+                rows={4}
                 required
-                minLength={5}
-                maxLength={400}
+                minLength={30}
+                maxLength={600}
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
-                placeholder="Describí brevemente la obra y qué la hace especial dentro de la cultura argentina..."
+                placeholder="Contanos qué hace especial a esta obra, disco, sala o evento dentro de la cultura argentina..."
+                className="w-full px-3 py-2 text-sm bg-white border border-[#C5DCF2] rounded-sm text-[#0B2239] focus:outline-none focus:border-[#0B5394]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="sug-quote" className="block text-xs font-medium text-[#3A546E] mb-1">
+                Cita destacada o dato clave (opcional)
+              </label>
+              <input
+                id="sug-quote"
+                type="text"
+                maxLength={300}
+                value={pullQuote}
+                onChange={(e) => setPullQuote(e.target.value)}
+                placeholder="Ej. Entrada libre los miércoles, o una frase memorable de la obra"
                 className="w-full px-3 py-2 text-sm bg-white border border-[#C5DCF2] rounded-sm text-[#0B2239]"
               />
             </div>
@@ -355,7 +459,11 @@ export function SuggestModal({
                 disabled={submitting}
                 className="px-5 py-2.5 text-xs font-semibold bg-[#0B5394] text-white rounded-md hover:bg-[#083D6E] disabled:opacity-60 transition-colors cursor-pointer min-h-[40px]"
               >
-                {submitting ? 'Publicando...' : 'Publicar en el catálogo'}
+                {submitting
+                  ? 'Guardando...'
+                  : editingItem
+                    ? 'Guardar cambios'
+                    : 'Publicar recomendación'}
               </button>
             </div>
           </form>

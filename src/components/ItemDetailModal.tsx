@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Bookmark, Check, Trash2, X } from 'lucide-react';
+import { Bookmark, Check, Pencil, Sun, ThumbsUp, Trash2, X } from 'lucide-react';
 import { CATEGORY_META } from '../data/cultureCatalog';
 import { CultureItem } from '../types/culture';
 import { EditorialImage } from './EditorialImage';
@@ -8,11 +8,14 @@ interface ItemDetailModalProps {
   item: CultureItem | null;
   relatedItems: CultureItem[];
   isSaved: boolean;
+  isLiked: boolean;
   isAuthenticated: boolean;
   currentUserUid: string | null;
   userNote: string;
   onUpdateNote: (id: string, note: string) => void;
   onToggleSave: (id: string) => void;
+  onToggleLike: (id: string) => void;
+  onEditCommunityItem: (item: CultureItem) => void;
   onDeleteCommunityItem: (id: string) => Promise<void>;
   onSelectRelated: (id: string) => void;
   onOpenAuth: () => void;
@@ -23,11 +26,14 @@ export function ItemDetailModal({
   item,
   relatedItems,
   isSaved,
+  isLiked,
   isAuthenticated,
   currentUserUid,
   userNote,
   onUpdateNote,
   onToggleSave,
+  onToggleLike,
+  onEditCommunityItem,
   onDeleteCommunityItem,
   onSelectRelated,
   onOpenAuth,
@@ -45,7 +51,9 @@ export function ItemDetailModal({
   if (!item) return null;
 
   const catMeta = CATEGORY_META[item.category];
+  const isCommunity = Boolean(item.isUserSubmitted);
   const isOwnContribution = Boolean(currentUserUid && item.authorUid === currentUserUid);
+  const displayYear = item.yearLabel || (item.year > 0 ? String(item.year) : 'Período abierto');
 
   return (
     <div
@@ -60,33 +68,63 @@ export function ItemDetailModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Albiceleste Stripe */}
-        <div className="h-1 w-full flex" aria-hidden="true">
+        <div className="h-1.5 w-full flex" aria-hidden="true">
           <span className="flex-1 bg-[#6CB4EE]" />
           <span className="flex-1 bg-white" />
           <span className="flex-1 bg-[#6CB4EE]" />
         </div>
 
         {/* Top Folio Bar */}
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 px-6 sm:px-8 py-4 bg-white/95 backdrop-blur-sm border-b border-[#DCEBFA]">
+        <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 px-6 sm:px-8 py-4 bg-white/95 backdrop-blur-sm border-b border-[#DCEBFA]">
           <div className="flex items-center gap-2 text-xs text-[#3A546E]">
             <span className="font-mono tabular-nums text-[#526D88]">{item.accessionCode}</span>
             <span aria-hidden="true">·</span>
             <span className="font-semibold text-[#0B5394]">{catMeta.singular}</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {isOwnContribution && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onEditCommunityItem(item);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#0B5394] border border-[#C5DCF2] rounded-sm hover:bg-[#EAF3FB] cursor-pointer min-h-[38px]"
+                >
+                  <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Editar</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await onDeleteCommunityItem(item.id);
+                    onClose();
+                  }}
+                  aria-label="Eliminar mi recomendación"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#991B1B] border border-[#FCA5A5] rounded-sm hover:bg-[#FEE2E2]/60 cursor-pointer min-h-[38px]"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Eliminar</span>
+                </button>
+              </>
+            )}
+
+            {isCommunity && (
               <button
                 type="button"
-                onClick={async () => {
-                  await onDeleteCommunityItem(item.id);
-                  onClose();
-                }}
-                aria-label="Eliminar mi recomendación"
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#991B1B] border border-[#FCA5A5] rounded-sm hover:bg-[#FEE2E2]/60 cursor-pointer min-h-[38px]"
+                onClick={() => onToggleLike(item.id)}
+                aria-pressed={isLiked}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-sm border transition-colors cursor-pointer min-h-[38px] ${
+                  isLiked
+                    ? 'bg-[#FFF8E7] border-[#D99B16] text-[#8A5E00]'
+                    : 'bg-white border-[#C5DCF2] text-[#3A546E] hover:border-[#D99B16] hover:text-[#8A5E00]'
+                }`}
               >
-                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Eliminar</span>
+                <ThumbsUp className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Recomiendo</span>
+                <span className="font-mono tabular-nums">({item.likesCount ?? 0})</span>
               </button>
             )}
 
@@ -126,21 +164,23 @@ export function ItemDetailModal({
 
         {/* Folio Content */}
         <div className="p-6 sm:p-8">
+          {isCommunity && (
+            <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-[#8A5E00]">
+              <Sun className="w-4 h-4 text-[#D99B16] shrink-0" aria-hidden="true" />
+              <span>
+                Aporte de la comunidad · por {item.authorName || 'Colaborador'}
+                {item.authorProvincia ? ` (${item.authorProvincia})` : ''}
+              </span>
+            </div>
+          )}
+
           <h2
             id="folio-title"
             className="font-serif text-3xl sm:text-4xl font-semibold text-[#0B2239] leading-tight text-balance"
           >
             {item.title}
           </h2>
-          <p className="mt-2 text-base text-[#3A546E]">
-            {item.creator}
-            {item.authorName && (
-              <>
-                <span aria-hidden="true"> · </span>
-                <span className="text-sm italic text-[#8A5E00]">Aporte de {item.authorName}</span>
-              </>
-            )}
-          </p>
+          <p className="mt-2 text-base text-[#3A546E]">{item.creator}</p>
 
           {item.image && (
             <figure className="mt-6">
@@ -162,18 +202,18 @@ export function ItemDetailModal({
           <dl className="mt-6 border-y border-[#DCEBFA] divide-y divide-[#DCEBFA] text-sm">
             <div className="py-3 grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-4">
               <dt className="sm:col-span-4 text-xs font-semibold uppercase tracking-wider text-[#0B5394]">
-                Año / Vigencia
+                Año o período
               </dt>
-              <dd className="sm:col-span-8 font-mono tabular-nums text-[#0B2239]">
-                {item.yearLabel ?? item.year}
-              </dd>
+              <dd className="sm:col-span-8 font-mono tabular-nums text-[#0B2239]">{displayYear}</dd>
             </div>
             <div className="py-3 grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-4">
               <dt className="sm:col-span-4 text-xs font-semibold uppercase tracking-wider text-[#0B5394]">
                 Territorio
               </dt>
               <dd className="sm:col-span-8 text-[#0B2239]">
-                {item.location} ({item.province})
+                {item.location !== item.province
+                  ? `${item.location} (${item.province})`
+                  : item.province}
               </dd>
             </div>
             <div className="py-3 grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-4">
@@ -193,7 +233,7 @@ export function ItemDetailModal({
           {/* Editorial Essay with Drop Cap */}
           <div className="mt-7 max-w-[68ch]">
             <h3 className="text-xs font-semibold uppercase tracking-widest text-[#0B5394] mb-3">
-              Por qué merece ser visitada o leída
+              {isCommunity ? 'Reseña de quien recomienda' : 'Por qué merece ser visitada o leída'}
             </h3>
             <p className="text-base text-[#0B2239] leading-[1.75] first-letter:text-5xl first-letter:font-serif first-letter:font-semibold first-letter:float-left first-letter:mr-3 first-letter:leading-none first-letter:text-[#0B5394]">
               {item.editorialEssay}
@@ -259,7 +299,7 @@ export function ItemDetailModal({
                     className="text-left p-4 bg-[#F5F9FD] border border-[#C5DCF2] rounded-sm hover:border-[#0B5394] transition-colors cursor-pointer"
                   >
                     <p className="font-mono text-[11px] text-[#526D88] tabular-nums">
-                      {rel.accessionCode} · {rel.yearLabel ?? rel.year}
+                      {rel.accessionCode} · {rel.yearLabel || (rel.year > 0 ? rel.year : 'Actual')}
                     </p>
                     <p className="mt-1 font-serif text-lg font-semibold text-[#0B2239]">
                       {rel.title}

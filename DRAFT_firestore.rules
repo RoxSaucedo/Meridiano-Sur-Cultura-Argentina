@@ -20,32 +20,29 @@ service cloud.firestore {
     }
 
     function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return request.auth != null && request.auth.uid != null;
     }
 
     function isOwner(userId) {
-      return isVerifiedUser() && request.auth.uid == userId;
+      return isSignedIn() && request.auth.uid == userId;
     }
 
     function isValidCategory(cat) {
-      return cat in ['libros', 'cine', 'teatro', 'musica', 'espacios'];
+      return cat in ['libros', 'cine', 'teatro', 'musica', 'espacios', 'eventos'];
     }
 
     function isValidEra(era) {
-      return era in ['clasicos', 'contemporaneo', 'imperdibles'];
+      return era in ['clasicos', 'contemporaneo', 'under', 'imperdibles'];
     }
 
-    function isValidPublicProfile(data, userId) {
-      return data.keys().hasAll(['uid', 'displayName', 'province', 'favoriteDiscipline', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'displayName', 'province', 'favoriteDiscipline', 'createdAt', 'updatedAt'])
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'provincia', 'disciplinaFavorita', 'bioBreve', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'provincia', 'disciplinaFavorita', 'bioBreve', 'createdAt', 'updatedAt'])
         && data.uid is string && data.uid == userId && isValidId(data.uid)
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
-        && data.province is string && data.province.size() >= 1 && data.province.size() <= 60
-        && isValidCategory(data.favoriteDiscipline)
+        && data.provincia is string && data.provincia.size() >= 1 && data.provincia.size() <= 60
+        && isValidCategory(data.disciplinaFavorita)
+        && data.bioBreve is string && data.bioBreve.size() <= 240
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -68,57 +65,72 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidRecommendation(data, recId) {
+    function isValidCommunityRecommendation(data, recId) {
       return data.keys().hasAll([
-          'id', 'accessionCode', 'title', 'creator', 'year', 'category', 'era',
-          'genre', 'location', 'province', 'summary', 'editorialEssay',
-          'whereToExperience', 'authorUid', 'authorName', 'isPublic', 'createdAt'
+          'id', 'accessionCode', 'title', 'category', 'creator', 'province',
+          'location', 'year', 'yearLabel', 'era', 'genre', 'summary',
+          'editorialEssay', 'whereToExperience', 'pullQuote', 'authorUid',
+          'authorName', 'authorProvincia', 'likesCount', 'isPublic',
+          'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'accessionCode', 'title', 'creator', 'year', 'category', 'era',
-          'genre', 'location', 'province', 'summary', 'editorialEssay',
-          'whereToExperience', 'authorUid', 'authorName', 'isPublic', 'createdAt'
+          'id', 'accessionCode', 'title', 'category', 'creator', 'province',
+          'location', 'year', 'yearLabel', 'era', 'genre', 'summary',
+          'editorialEssay', 'whereToExperience', 'pullQuote', 'authorUid',
+          'authorName', 'authorProvincia', 'likesCount', 'isPublic',
+          'createdAt', 'updatedAt'
         ])
         && data.id is string && data.id == recId && data.id.size() <= 80 && isValidId(data.id)
         && data.accessionCode is string && data.accessionCode.size() >= 3 && data.accessionCode.size() <= 24
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
-        && data.creator is string && data.creator.size() >= 2 && data.creator.size() <= 100
-        && data.year is int && data.year >= 1810 && data.year <= 2030
         && isValidCategory(data.category)
+        && data.creator is string && data.creator.size() >= 2 && data.creator.size() <= 100
+        && data.province is string && data.province.size() >= 1 && data.province.size() <= 60
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 80
+        && data.year is int && (data.year == 0 || (data.year >= 1810 && data.year <= 2030))
+        && data.yearLabel is string && data.yearLabel.size() <= 40
         && isValidEra(data.era)
         && data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 80
-        && data.location is string && data.location.size() >= 1 && data.location.size() <= 80
-        && data.province is string && data.province.size() >= 1 && data.province.size() <= 60
-        && data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 400
-        && data.editorialEssay is string && data.editorialEssay.size() >= 5 && data.editorialEssay.size() <= 1500
+        && data.summary is string && data.summary.size() >= 30 && data.summary.size() <= 600
+        && data.editorialEssay is string && data.editorialEssay.size() >= 30 && data.editorialEssay.size() <= 600
         && data.whereToExperience is string && data.whereToExperience.size() >= 2 && data.whereToExperience.size() <= 250
+        && data.pullQuote is string && data.pullQuote.size() <= 300
         && data.authorUid is string && isValidId(data.authorUid)
         && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.authorProvincia is string && data.authorProvincia.size() >= 1 && data.authorProvincia.size() <= 60
+        && data.likesCount is int && data.likesCount >= 0
         && data.isPublic is bool && data.isPublic == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLike(data, recId, userId) {
+      return data.keys().hasAll(['userId', 'recId', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'recId', 'createdAt'])
+        && data.userId is string && data.userId == userId && isValidId(data.userId)
+        && data.recId is string && data.recId == recId && data.recId.size() <= 80 && isValidId(data.recId)
         && data.createdAt is timestamp;
     }
 
-    // Public profile (no PII)
-    match /users/{userId}/public/{docId} {
-      allow get: if isValidId(userId) && docId == 'profile' && isOwner(userId);
+    // Public basic user profile (no PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId);
       allow create: if isValidId(userId)
-        && docId == 'profile'
         && isOwner(userId)
-        && isValidPublicProfile(incoming(), userId)
+        && isValidUserProfile(incoming(), userId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(userId)
-        && docId == 'profile'
         && isOwner(userId)
-        && isValidPublicProfile(incoming(), userId)
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'province', 'favoriteDiscipline', 'updatedAt'])
+        && isValidUserProfile(incoming(), userId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'provincia', 'disciplinaFavorita', 'bioBreve', 'updatedAt'])
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(userId) && docId == 'profile' && isOwner(userId);
+      allow delete: if isValidId(userId) && isOwner(userId);
     }
 
-    // Private PII isolated to owner
+    // Private PII isolated strictly to account owner
     match /users/{userId}/private/{docId} {
       allow get: if isValidId(userId) && docId == 'info' && isOwner(userId);
       allow create: if isValidId(userId)
@@ -159,25 +171,75 @@ service cloud.firestore {
     }
 
     // Public community cultural recommendations
-    match /recommendations/{recId} {
+    match /community_recommendations/{recId} {
       allow get: if isValidId(recId) && existing().isPublic == true;
       allow list: if resource.data.isPublic == true;
       allow create: if isValidId(recId)
-        && isVerifiedUser()
-        && isValidRecommendation(incoming(), recId)
+        && isSignedIn()
+        && isValidCommunityRecommendation(incoming(), recId)
         && incoming().authorUid == request.auth.uid
-        && incoming().createdAt == request.time;
+        && incoming().likesCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
       allow update: if isValidId(recId)
-        && isVerifiedUser()
-        && existing().authorUid == request.auth.uid
-        && isValidRecommendation(incoming(), recId)
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'title', 'creator', 'year', 'category', 'era', 'genre',
-          'location', 'province', 'summary', 'editorialEssay', 'whereToExperience'
-        ])
-        && incoming().authorUid == existing().authorUid
-        && incoming().createdAt == existing().createdAt;
-      allow delete: if isValidId(recId) && isVerifiedUser() && existing().authorUid == request.auth.uid;
+        && isSignedIn()
+        && isValidCommunityRecommendation(incoming(), recId)
+        && (
+          (
+            existing().authorUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'category', 'creator', 'province', 'location', 'year',
+              'yearLabel', 'era', 'genre', 'summary', 'editorialEssay',
+              'whereToExperience', 'pullQuote', 'updatedAt'
+            ])
+            && incoming().authorUid == existing().authorUid
+            && incoming().authorName == existing().authorName
+            && incoming().authorProvincia == existing().authorProvincia
+            && incoming().likesCount == existing().likesCount
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+          )
+          ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount'])
+            && incoming().authorUid == existing().authorUid
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == existing().updatedAt
+            && (
+              (
+                incoming().likesCount == existing().likesCount + 1
+                && !exists(/databases/$(database)/documents/community_recommendations/$(recId)/likes/$(request.auth.uid))
+                && existsAfter(/databases/$(database)/documents/community_recommendations/$(recId)/likes/$(request.auth.uid))
+              )
+              ||
+              (
+                incoming().likesCount == existing().likesCount - 1
+                && existing().likesCount >= 1
+                && exists(/databases/$(database)/documents/community_recommendations/$(recId)/likes/$(request.auth.uid))
+                && !existsAfter(/databases/$(database)/documents/community_recommendations/$(recId)/likes/$(request.auth.uid))
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(recId) && isSignedIn() && existing().authorUid == request.auth.uid;
+
+      // Atomic likes subcollection
+      match /likes/{userId} {
+        allow get: if isValidId(recId) && isValidId(userId) && isOwner(userId);
+        allow list: if isValidId(recId) && isSignedIn() && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(recId)
+          && isValidId(userId)
+          && isOwner(userId)
+          && isValidLike(incoming(), recId, userId)
+          && incoming().createdAt == request.time
+          && getAfter(/databases/$(database)/documents/community_recommendations/$(recId)).data.likesCount
+             == get(/databases/$(database)/documents/community_recommendations/$(recId)).data.likesCount + 1;
+        allow delete: if isValidId(recId)
+          && isValidId(userId)
+          && isOwner(userId)
+          && getAfter(/databases/$(database)/documents/community_recommendations/$(recId)).data.likesCount
+             == get(/databases/$(database)/documents/community_recommendations/$(recId)).data.likesCount - 1;
+      }
     }
   }
 }

@@ -70,7 +70,7 @@ export function Header({
             onClick={onOpenSuggest}
             className="hover:text-[#0B2239] hover:underline underline-offset-4 decoration-[#6CB4EE] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Sugerir obra
+            Publicar
           </button>
           <button
             type="button"
@@ -149,7 +149,7 @@ export function Header({
             }}
             className="py-2 text-left text-[#0B5394] font-semibold cursor-pointer"
           >
-            Sugerir una obra
+            Publicar recomendación
           </button>
         </nav>
       )}

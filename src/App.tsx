@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  updateProfile,
+  User,
+} from 'firebase/auth';
 import {
   collection,
   deleteDoc,
   doc,
   getDoc,
+  increment,
   onSnapshot,
   query,
   serverTimestamp,
@@ -14,7 +25,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { AuthModal } from './components/AuthModal';
-import { CatalogSection, SortOrder } from './components/CatalogSection';
+import { CatalogSection, SortOrder, SourceFilter } from './components/CatalogSection';
 import { DossierSection } from './components/DossierSection';
 import { EditorialHero } from './components/EditorialHero';
 import { FederalRoutesSection } from './components/FederalRoutesSection';
@@ -24,11 +35,22 @@ import { ItemDetailModal } from './components/ItemDetailModal';
 import { SavedListDrawer } from './components/SavedListDrawer';
 import { SuggestModal } from './components/SuggestModal';
 import { INITIAL_CATALOG } from './data/cultureCatalog';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from './firebase';
+import {
+  auth,
+  db,
+  FirebaseDiagnostic,
+  formatFirebaseAuthError,
+  formatFirestoreDiagnostic,
+  googleProvider,
+  logFirestoreError,
+  OperationType,
+} from './firebase';
 import { CultureCategory, CultureEra, CultureItem, UserProfile } from './types/culture';
 
 const STORAGE_SAVED_KEY = 'meridiano_sur_saved_ids_v1';
 const STORAGE_NOTES_KEY = 'meridiano_sur_notes_v1';
+const STORAGE_LOCAL_PROFILE_KEY = 'meridiano_sur_local_profile_v1';
+const STORAGE_LOCAL_RECS_KEY = 'meridiano_sur_local_recs_v1';
 
 function readStoredJson<T>(key: string, fallback: T): T {
   try {
@@ -44,8 +66,16 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
-  const [authError, setAuthError] = useState('');
+  const [authError, setAuthError] = useState<FirebaseDiagnostic | null>(null);
+  const [dbError, setDbError] = useState<FirebaseDiagnostic | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+
+  const [localProfile, setLocalProfile] = useState<UserProfile | null>(() =>
+    readStoredJson<UserProfile | null>(STORAGE_LOCAL_PROFILE_KEY, null)
+  );
+  const [localDrafts, setLocalDrafts] = useState<CultureItem[]>(() =>
+    readStoredJson<CultureItem[]>(STORAGE_LOCAL_RECS_KEY, [])
+  );
 
   const [communityItems, setCommunityItems] = useState<CultureItem[]>([]);
   const [localSavedIds, setLocalSavedIds] = useState<string[]>(() =>
@@ -57,20 +87,26 @@ export default function App() {
 
   const [cloudSavedIds, setCloudSavedIds] = useState<string[]>([]);
   const [cloudNotesMap, setCloudNotesMap] = useState<Record<string, string>>({});
+  const [likedIds, setLikedIds] = useState<string[]>([]);
 
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [selectedCategory, setSelectedCategory] = useState<CultureCategory | 'all'>('all');
   const [selectedEra, setSelectedEra] = useState<CultureEra | 'all'>('all');
   const [sortOrder, setSortOrder] = useState<SortOrder>('curated');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
+  const [editingItem, setEditingItem] = useState<CultureItem | null>(null);
   const [isSavedDrawerOpen, setIsSavedDrawerOpen] = useState(false);
   const [isSuggestModalOpen, setIsSuggestModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   const noteDebounceRef = useRef<Record<string, number>>({});
 
-  // Persist guest preferences locally
+  const isCloudAuthenticated = Boolean(user);
+  const isAuthenticated = Boolean(user || localProfile);
+  const currentUserUid = user ? user.uid : localProfile ? 'local' : null;
+
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_SAVED_KEY, JSON.stringify(localSavedIds));
@@ -87,7 +123,108 @@ export default function App() {
     }
   }, [localNotesMap]);
 
-  // Listen to Firebase Auth state
+  useEffect(() => {
+    try {
+      if (localProfile) {
+        window.localStorage.setItem(STORAGE_LOCAL_PROFILE_KEY, JSON.stringify(localProfile));
+      } else {
+        window.localStorage.removeItem(STORAGE_LOCAL_PROFILE_KEY);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [localProfile]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_LOCAL_RECS_KEY, JSON.stringify(localDrafts));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [localDrafts]);
+
+  // Complete Google signInWithRedirect flow if returning from redirect
+  useEffect(() => {
+    let active = true;
+    getRedirectResult(auth)
+      .then((result) => {
+        if (!active) return;
+        if (result?.user) {
+          setAuthError(null);
+        }
+      })
+      .catch((error) => {
+        if (!active) return;
+        setAuthError(formatFirebaseAuthError(error));
+        setIsAuthModalOpen(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const ensureUserProfile = useCallback(async (firebaseUser: User) => {
+    setDbError(null);
+    const profilePath = `users/${firebaseUser.uid}`;
+    const privatePath = `users/${firebaseUser.uid}/private/info`;
+
+    const defaultName = (
+      firebaseUser.displayName ||
+      firebaseUser.email?.split('@')[0] ||
+      'Lector argentino'
+    )
+      .trim()
+      .slice(0, 80) || 'Lector argentino';
+
+    const fallbackProfile: UserProfile = {
+      uid: firebaseUser.uid,
+      displayName: defaultName,
+      provincia: 'CABA',
+      disciplinaFavorita: 'libros',
+      bioBreve: '',
+    };
+
+    try {
+      const profileRef = doc(db, 'users', firebaseUser.uid);
+      const profileSnap = await getDoc(profileRef);
+
+      if (profileSnap.exists()) {
+        const data = profileSnap.data();
+        setProfile({
+          uid: firebaseUser.uid,
+          displayName: String(data.displayName || defaultName),
+          provincia: String(data.provincia || 'CABA'),
+          disciplinaFavorita: (data.disciplinaFavorita as CultureCategory) || 'libros',
+          bioBreve: String(data.bioBreve || ''),
+        });
+      } else {
+        const batch = writeBatch(db);
+        batch.set(profileRef, {
+          uid: firebaseUser.uid,
+          displayName: defaultName,
+          provincia: 'CABA',
+          disciplinaFavorita: 'libros',
+          bioBreve: '',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        batch.set(doc(db, 'users', firebaseUser.uid, 'private', 'info'), {
+          uid: firebaseUser.uid,
+          email: (firebaseUser.email || 'sin-correo@meridianosur.ar').slice(0, 160),
+          createdAt: serverTimestamp(),
+        });
+        await batch.commit();
+
+        setProfile(fallbackProfile);
+      }
+    } catch (error) {
+      logFirestoreError(error, OperationType.WRITE, `${profilePath} | ${privatePath}`);
+      setDbError(formatFirestoreDiagnostic(error));
+      setProfile((prev) => prev ?? fallbackProfile);
+    }
+  }, []);
+
+  // Listen to Firebase Auth state & sync users/{uid} without blocking on Firestore failures
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
@@ -95,65 +232,25 @@ export default function App() {
 
       if (!firebaseUser) {
         setProfile(null);
+        setDbError(null);
         setCloudSavedIds([]);
         setCloudNotesMap({});
+        setLikedIds([]);
         return;
       }
 
-      const profilePath = `users/${firebaseUser.uid}/public/profile`;
-      const privatePath = `users/${firebaseUser.uid}/private/info`;
-      try {
-        const profileRef = doc(db, 'users', firebaseUser.uid, 'public', 'profile');
-        const profileSnap = await getDoc(profileRef);
-        if (profileSnap.exists()) {
-          const data = profileSnap.data();
-          setProfile({
-            uid: firebaseUser.uid,
-            displayName: String(data.displayName || firebaseUser.displayName || 'Lector argentino'),
-            province: String(data.province || 'CABA'),
-            favoriteDiscipline: (data.favoriteDiscipline as CultureCategory) || 'libros',
-          });
-        } else {
-          const defaultName = (
-            firebaseUser.displayName ||
-            firebaseUser.email?.split('@')[0] ||
-            'Lector argentino'
-          ).slice(0, 80);
-
-          const batch = writeBatch(db);
-          batch.set(profileRef, {
-            uid: firebaseUser.uid,
-            displayName: defaultName,
-            province: 'CABA',
-            favoriteDiscipline: 'libros',
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-          batch.set(doc(db, 'users', firebaseUser.uid, 'private', 'info'), {
-            uid: firebaseUser.uid,
-            email: (firebaseUser.email || 'sin-correo@meridianosur.ar').slice(0, 160),
-            createdAt: serverTimestamp(),
-          });
-          await batch.commit();
-
-          setProfile({
-            uid: firebaseUser.uid,
-            displayName: defaultName,
-            province: 'CABA',
-            favoriteDiscipline: 'libros',
-          });
-        }
-      } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, `${profilePath} | ${privatePath}`);
-      }
+      await ensureUserProfile(firebaseUser);
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [ensureUserProfile]);
 
-  // Listen to public community recommendations
+  // Listen to public community_recommendations
   useEffect(() => {
-    const recsQuery = query(collection(db, 'recommendations'), where('isPublic', '==', true));
+    const recsQuery = query(
+      collection(db, 'community_recommendations'),
+      where('isPublic', '==', true)
+    );
     const unsubscribe = onSnapshot(
       recsQuery,
       (snapshot) => {
@@ -165,7 +262,8 @@ export default function App() {
             accessionCode: String(d.accessionCode || 'AR-COM'),
             title: String(d.title || ''),
             creator: String(d.creator || ''),
-            year: Number(d.year || 2024),
+            year: Number(d.year || 0),
+            yearLabel: typeof d.yearLabel === 'string' && d.yearLabel ? d.yearLabel : undefined,
             category: (d.category as CultureCategory) || 'libros',
             era: (d.era as CultureEra) || 'contemporaneo',
             genre: String(d.genre || ''),
@@ -174,20 +272,53 @@ export default function App() {
             summary: String(d.summary || ''),
             editorialEssay: String(d.editorialEssay || d.summary || ''),
             whereToExperience: String(d.whereToExperience || ''),
+            pullQuote: typeof d.pullQuote === 'string' && d.pullQuote ? d.pullQuote : undefined,
             isUserSubmitted: true,
             authorUid: String(d.authorUid || ''),
             authorName: String(d.authorName || ''),
+            authorProvincia: String(d.authorProvincia || ''),
+            likesCount: Number(d.likesCount ?? 0),
           });
         });
         setCommunityItems(loaded);
       },
       (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'recommendations');
+        logFirestoreError(error, OperationType.LIST, 'community_recommendations');
       }
     );
 
     return () => unsubscribe();
   }, []);
+
+  // Sync user's liked status for visible community recommendations
+  useEffect(() => {
+    if (!authReady || !user || communityItems.length === 0) {
+      setLikedIds([]);
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const checks = await Promise.all(
+          communityItems.map(async (item) => {
+            const likeRef = doc(db, 'community_recommendations', item.id, 'likes', user.uid);
+            const snap = await getDoc(likeRef);
+            return snap.exists() ? item.id : null;
+          })
+        );
+        if (!cancelled) {
+          setLikedIds(checks.filter((id): id is string => Boolean(id)));
+        }
+      } catch (error) {
+        logFirestoreError(error, OperationType.GET, 'community_recommendations/likes');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user, communityItems]);
 
   // Listen to authenticated user's saved cultural items
   useEffect(() => {
@@ -212,17 +343,21 @@ export default function App() {
         setCloudNotesMap(notes);
       },
       (error) => {
-        handleFirestoreError(error, OperationType.LIST, savedPath);
+        logFirestoreError(error, OperationType.LIST, savedPath);
+        setDbError(formatFirestoreDiagnostic(error));
       }
     );
 
     return () => unsubscribe();
   }, [authReady, user]);
 
-  const savedIds = user ? cloudSavedIds : localSavedIds;
-  const notesMap = user ? cloudNotesMap : localNotesMap;
+  const savedIds = isCloudAuthenticated && !dbError ? cloudSavedIds : localSavedIds;
+  const notesMap = isCloudAuthenticated && !dbError ? cloudNotesMap : localNotesMap;
 
-  const allItems = useMemo(() => [...communityItems, ...INITIAL_CATALOG], [communityItems]);
+  const allItems = useMemo(
+    () => [...localDrafts, ...communityItems, ...INITIAL_CATALOG],
+    [localDrafts, communityItems]
+  );
 
   const countsByCategory = useMemo(() => {
     const counts: Record<CultureCategory, number> = {
@@ -231,6 +366,7 @@ export default function App() {
       teatro: 0,
       musica: 0,
       espacios: 0,
+      eventos: 0,
     };
     for (const item of allItems) {
       counts[item.category] += 1;
@@ -242,6 +378,8 @@ export default function App() {
     const q = searchQuery.trim().toLowerCase();
 
     const filtered = allItems.filter((item) => {
+      if (sourceFilter === 'editorial' && item.isUserSubmitted) return false;
+      if (sourceFilter === 'community' && !item.isUserSubmitted) return false;
       if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
       if (selectedEra !== 'all' && item.era !== selectedEra) return false;
 
@@ -269,10 +407,10 @@ export default function App() {
       return [...filtered].sort((a, b) => b.year - a.year);
     }
     if (sortOrder === 'oldest') {
-      return [...filtered].sort((a, b) => a.year - b.year);
+      return [...filtered].sort((a, b) => (a.year || 9999) - (b.year || 9999));
     }
     return filtered;
-  }, [allItems, selectedCategory, selectedEra, searchQuery, sortOrder]);
+  }, [allItems, sourceFilter, selectedCategory, selectedEra, searchQuery, sortOrder]);
 
   const activeItem = useMemo(
     () => allItems.find((item) => item.id === activeItemId) ?? null,
@@ -293,53 +431,184 @@ export default function App() {
 
   const handleGoogleSignIn = useCallback(async () => {
     setAuthLoading(true);
-    setAuthError('');
+    setAuthError(null);
+    setDbError(null);
+
+    const isMobileBrowser =
+      typeof navigator !== 'undefined' &&
+      /Android|iPhone|iPad|iPod|Opera Mini|IEMobile/i.test(navigator.userAgent);
+
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (error) {
-      const msg = error instanceof Error ? error.message : 'No se pudo iniciar sesión.';
-      if (msg.includes('popup-closed-by-user')) {
-        setAuthError('Cerraste la ventana de ingreso antes de completar el registro.');
+      const diagnostic = formatFirebaseAuthError(error);
+      if (
+        diagnostic.code === 'auth/popup-blocked' ||
+        (isMobileBrowser &&
+          diagnostic.code !== 'auth/unauthorized-domain' &&
+          diagnostic.code !== 'auth/popup-closed-by-user')
+      ) {
+        setAuthError(diagnostic);
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectError) {
+          setAuthError(formatFirebaseAuthError(redirectError));
+        }
       } else {
-        setAuthError('No pudimos conectar con Google en este momento. Intentá nuevamente.');
+        setAuthError(diagnostic);
       }
     } finally {
       setAuthLoading(false);
     }
   }, []);
 
-  const handleSaveProfile = useCallback(
-    async (displayName: string, province: string, favoriteDiscipline: CultureCategory) => {
-      if (!user) return;
-      const profilePath = `users/${user.uid}/public/profile`;
+  const handleEmailSignUp = useCallback(
+    async (email: string, password: string, displayNameInput?: string) => {
+      setAuthLoading(true);
+      setAuthError(null);
+      setDbError(null);
       try {
-        await updateDoc(doc(db, 'users', user.uid, 'public', 'profile'), {
-          displayName: displayName.slice(0, 80),
-          province: province.slice(0, 60),
-          favoriteDiscipline,
-          updatedAt: serverTimestamp(),
-        });
-        setProfile({
-          uid: user.uid,
-          displayName: displayName.slice(0, 80),
-          province: province.slice(0, 60),
-          favoriteDiscipline,
-        });
+        const credential = await createUserWithEmailAndPassword(auth, email, password);
+        if (displayNameInput) {
+          const cleanName = displayNameInput.trim().slice(0, 80);
+          if (cleanName) {
+            await updateProfile(credential.user, { displayName: cleanName });
+            setProfile((prev) => ({
+              uid: credential.user.uid,
+              displayName: cleanName,
+              provincia: prev?.provincia ?? 'CABA',
+              disciplinaFavorita: prev?.disciplinaFavorita ?? 'libros',
+              bioBreve: prev?.bioBreve ?? '',
+            }));
+            await updateDoc(doc(db, 'users', credential.user.uid), {
+              displayName: cleanName,
+              updatedAt: serverTimestamp(),
+            }).catch(() => {
+              // ensureUserProfile handles initial creation if doc does not exist yet
+            });
+          }
+        }
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, profilePath);
+        setAuthError(formatFirebaseAuthError(error));
+      } finally {
+        setAuthLoading(false);
+      }
+    },
+    []
+  );
+
+  const handleEmailSignIn = useCallback(async (email: string, password: string) => {
+    setAuthLoading(true);
+    setAuthError(null);
+    setDbError(null);
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+    } catch (error) {
+      setAuthError(formatFirebaseAuthError(error));
+    } finally {
+      setAuthLoading(false);
+    }
+  }, []);
+
+  const handleRetryCloudProfileSync = useCallback(async () => {
+    if (!auth.currentUser) return;
+    await ensureUserProfile(auth.currentUser);
+  }, [ensureUserProfile]);
+
+  const handleSaveProfile = useCallback(
+    async (
+      displayName: string,
+      provincia: string,
+      disciplinaFavorita: CultureCategory,
+      bioBreve: string
+    ) => {
+      if (!user) return;
+      const profilePath = `users/${user.uid}`;
+      const cleanName = displayName.slice(0, 80);
+      const cleanProv = provincia.slice(0, 60);
+      const cleanBio = bioBreve.slice(0, 240);
+
+      setDbError(null);
+      setProfile({
+        uid: user.uid,
+        displayName: cleanName,
+        provincia: cleanProv,
+        disciplinaFavorita,
+        bioBreve: cleanBio,
+      });
+
+      try {
+        const ref = doc(db, 'users', user.uid);
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          await updateDoc(ref, {
+            displayName: cleanName,
+            provincia: cleanProv,
+            disciplinaFavorita,
+            bioBreve: cleanBio,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          const batch = writeBatch(db);
+          batch.set(ref, {
+            uid: user.uid,
+            displayName: cleanName,
+            provincia: cleanProv,
+            disciplinaFavorita,
+            bioBreve: cleanBio,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          batch.set(doc(db, 'users', user.uid, 'private', 'info'), {
+            uid: user.uid,
+            email: (user.email || 'sin-correo@meridianosur.ar').slice(0, 160),
+            createdAt: serverTimestamp(),
+          });
+          await batch.commit();
+        }
+      } catch (error) {
+        logFirestoreError(error, OperationType.UPDATE, profilePath);
+        setDbError(formatFirestoreDiagnostic(error));
       }
     },
     [user]
   );
 
+  const handleCreateOrUpdateLocalProfile = useCallback(
+    (
+      displayName: string,
+      provincia: string,
+      disciplinaFavorita: CultureCategory,
+      bioBreve: string
+    ) => {
+      setLocalProfile({
+        uid: 'local',
+        displayName: displayName.slice(0, 80),
+        provincia: provincia.slice(0, 60),
+        disciplinaFavorita,
+        bioBreve: bioBreve.slice(0, 240),
+      });
+      setAuthError(null);
+    },
+    []
+  );
+
+  const handleClearLocalProfile = useCallback(() => {
+    setLocalProfile(null);
+    setAuthError(null);
+  }, []);
+
   const handleSignOut = useCallback(async () => {
     await signOut(auth);
+    setAuthError(null);
+    setDbError(null);
     setIsAuthModalOpen(false);
   }, []);
 
   const handleToggleSave = useCallback(
     async (itemId: string) => {
-      if (!user) {
+      if (!user || dbError) {
         setLocalSavedIds((prev) =>
           prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [itemId, ...prev]
         );
@@ -363,25 +632,71 @@ export default function App() {
           });
         }
       } catch (error) {
-        handleFirestoreError(
+        logFirestoreError(
           error,
           isCurrentlySaved ? OperationType.DELETE : OperationType.CREATE,
           itemPath
         );
+        setDbError(formatFirestoreDiagnostic(error));
+        setLocalSavedIds((prev) =>
+          prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [itemId, ...prev]
+        );
       }
     },
-    [user, cloudSavedIds, cloudNotesMap]
+    [user, dbError, cloudSavedIds, cloudNotesMap]
+  );
+
+  const handleToggleLike = useCallback(
+    async (recId: string) => {
+      if (localDrafts.some((d) => d.id === recId)) {
+        return;
+      }
+      if (!user) {
+        setIsAuthModalOpen(true);
+        return;
+      }
+
+      const recRef = doc(db, 'community_recommendations', recId);
+      const likeRef = doc(db, 'community_recommendations', recId, 'likes', user.uid);
+      const isCurrentlyLiked = likedIds.includes(recId);
+      const batch = writeBatch(db);
+
+      try {
+        if (isCurrentlyLiked) {
+          batch.delete(likeRef);
+          batch.update(recRef, { likesCount: increment(-1) });
+          await batch.commit();
+          setLikedIds((prev) => prev.filter((id) => id !== recId));
+        } else {
+          batch.set(likeRef, {
+            userId: user.uid,
+            recId,
+            createdAt: serverTimestamp(),
+          });
+          batch.update(recRef, { likesCount: increment(1) });
+          await batch.commit();
+          setLikedIds((prev) => [...prev, recId]);
+        }
+      } catch (error) {
+        logFirestoreError(
+          error,
+          OperationType.WRITE,
+          `community_recommendations/${recId}/likes/${user.uid}`
+        );
+        setDbError(formatFirestoreDiagnostic(error));
+      }
+    },
+    [user, likedIds, localDrafts]
   );
 
   const handleUpdateNote = useCallback(
     (itemId: string, note: string) => {
       const clamped = note.slice(0, 500);
-      if (!user) {
+      if (!user || dbError) {
         setLocalNotesMap((prev) => ({ ...prev, [itemId]: clamped }));
         return;
       }
 
-      // Immediate optimistic UI update
       setCloudNotesMap((prev) => ({ ...prev, [itemId]: clamped }));
 
       if (noteDebounceRef.current[itemId]) {
@@ -408,15 +723,17 @@ export default function App() {
             });
           }
         } catch (error) {
-          handleFirestoreError(error, OperationType.WRITE, itemPath);
+          logFirestoreError(error, OperationType.WRITE, itemPath);
+          setDbError(formatFirestoreDiagnostic(error));
+          setLocalNotesMap((prev) => ({ ...prev, [itemId]: clamped }));
         }
       }, 450);
     },
-    [user]
+    [user, dbError]
   );
 
   const handleClearSaved = useCallback(async () => {
-    if (!user) {
+    if (!user || dbError) {
       setLocalSavedIds([]);
       return;
     }
@@ -427,49 +744,74 @@ export default function App() {
     try {
       await batch.commit();
     } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `users/${user.uid}/savedItems`);
+      logFirestoreError(error, OperationType.DELETE, `users/${user.uid}/savedItems`);
+      setDbError(formatFirestoreDiagnostic(error));
+      setLocalSavedIds([]);
     }
-  }, [user, cloudSavedIds]);
+  }, [user, dbError, cloudSavedIds]);
 
-  const handleAddRecommendation = useCallback(
+  const handlePublishRecommendation = useCallback(
     async (newItem: CultureItem) => {
-      if (!user) return;
-      const recPath = `recommendations/${newItem.id}`;
+      if (!user) {
+        if (!localProfile) return;
+        const localEntry: CultureItem = {
+          ...newItem,
+          accessionCode: newItem.accessionCode.replace('-COM', '-LOC'),
+          authorUid: 'local',
+          authorName: localProfile.displayName,
+          authorProvincia: localProfile.provincia,
+          likesCount: 0,
+        };
+        setLocalDrafts((prev) => [localEntry, ...prev]);
+        setSourceFilter('all');
+        setSelectedCategory(newItem.category);
+        setSelectedEra('all');
+        setSearchQuery('');
+        const catalogEl = document.getElementById('catalogo');
+        if (catalogEl) {
+          catalogEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        return;
+      }
+
+      const recPath = `community_recommendations/${newItem.id}`;
       const authorDisplay = (
         profile?.displayName ||
         user.displayName ||
+        user.email?.split('@')[0] ||
         'Lector argentino'
-      ).slice(0, 80);
+      )
+        .trim()
+        .slice(0, 80) || 'Lector argentino';
+      const authorProv = (profile?.provincia || newItem.province || 'Argentina').slice(0, 60);
 
       try {
-        await setDoc(doc(db, 'recommendations', newItem.id), {
+        await setDoc(doc(db, 'community_recommendations', newItem.id), {
           id: newItem.id,
           accessionCode: newItem.accessionCode,
           title: newItem.title,
-          creator: newItem.creator,
-          year: newItem.year,
           category: newItem.category,
+          creator: newItem.creator,
+          province: newItem.province,
+          location: newItem.location,
+          year: newItem.year,
+          yearLabel: newItem.yearLabel ?? '',
           era: newItem.era,
           genre: newItem.genre,
-          location: newItem.location,
-          province: newItem.province,
           summary: newItem.summary,
           editorialEssay: newItem.editorialEssay,
           whereToExperience: newItem.whereToExperience,
+          pullQuote: newItem.pullQuote ?? '',
           authorUid: user.uid,
           authorName: authorDisplay,
+          authorProvincia: authorProv,
+          likesCount: 0,
           isPublic: true,
-          createdAt: serverTimestamp(),
-        });
-
-        await setDoc(doc(db, 'users', user.uid, 'savedItems', newItem.id), {
-          userId: user.uid,
-          itemId: newItem.id,
-          note: '',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
 
+        setSourceFilter('all');
         setSelectedCategory(newItem.category);
         setSelectedEra('all');
         setSearchQuery('');
@@ -478,23 +820,66 @@ export default function App() {
           catalogEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, recPath);
+        logFirestoreError(error, OperationType.CREATE, recPath);
+        setDbError(formatFirestoreDiagnostic(error));
+        throw error;
       }
     },
-    [user, profile]
+    [user, profile, localProfile]
+  );
+
+  const handleUpdateRecommendation = useCallback(
+    async (updated: CultureItem) => {
+      if (localDrafts.some((d) => d.id === updated.id) || !user) {
+        setLocalDrafts((prev) =>
+          prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item))
+        );
+        return;
+      }
+
+      const recPath = `community_recommendations/${updated.id}`;
+      try {
+        await updateDoc(doc(db, 'community_recommendations', updated.id), {
+          title: updated.title,
+          category: updated.category,
+          creator: updated.creator,
+          province: updated.province,
+          location: updated.location,
+          year: updated.year,
+          yearLabel: updated.yearLabel ?? '',
+          era: updated.era,
+          genre: updated.genre,
+          summary: updated.summary,
+          editorialEssay: updated.editorialEssay,
+          whereToExperience: updated.whereToExperience,
+          pullQuote: updated.pullQuote ?? '',
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        logFirestoreError(error, OperationType.UPDATE, recPath);
+        setDbError(formatFirestoreDiagnostic(error));
+        throw error;
+      }
+    },
+    [user, localDrafts]
   );
 
   const handleDeleteCommunityItem = useCallback(
     async (itemId: string) => {
-      if (!user) return;
-      const recPath = `recommendations/${itemId}`;
+      if (localDrafts.some((d) => d.id === itemId) || !user) {
+        setLocalDrafts((prev) => prev.filter((item) => item.id !== itemId));
+        return;
+      }
+
+      const recPath = `community_recommendations/${itemId}`;
       try {
-        await deleteDoc(doc(db, 'recommendations', itemId));
+        await deleteDoc(doc(db, 'community_recommendations', itemId));
       } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, recPath);
+        logFirestoreError(error, OperationType.DELETE, recPath);
+        setDbError(formatFirestoreDiagnostic(error));
       }
     },
-    [user]
+    [user, localDrafts]
   );
 
   const handleSelectCategoryAndScroll = (category: CultureCategory) => {
@@ -506,26 +891,45 @@ export default function App() {
   };
 
   const handleResetFilters = () => {
+    setSourceFilter('all');
     setSelectedCategory('all');
     setSelectedEra('all');
     setSearchQuery('');
     setSortOrder('curated');
   };
 
+  const handleOpenPublish = () => {
+    setEditingItem(null);
+    setIsSuggestModalOpen(true);
+  };
+
+  const handleOpenEdit = (item: CultureItem) => {
+    setEditingItem(item);
+    setIsSuggestModalOpen(true);
+  };
+
+  const activeDisplayName = user
+    ? (profile?.displayName ?? user.displayName ?? user.email?.split('@')[0] ?? 'Lector')
+    : (localProfile?.displayName ?? null);
+
+  const activeProvincia = user
+    ? (profile?.provincia ?? null)
+    : (localProfile?.provincia ?? null);
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F9FD] text-[#0B2239]">
       <Header
         savedCount={savedItems.length}
-        userDisplayName={profile?.displayName ?? user?.displayName ?? null}
+        userDisplayName={activeDisplayName}
         onOpenSaved={() => setIsSavedDrawerOpen(true)}
-        onOpenSuggest={() => setIsSuggestModalOpen(true)}
+        onOpenSuggest={handleOpenPublish}
         onOpenAuth={() => setIsAuthModalOpen(true)}
       />
 
       <main className="flex-1">
         <EditorialHero
           countsByCategory={countsByCategory}
-          isAuthenticated={Boolean(user)}
+          isAuthenticated={isAuthenticated}
           onSelectCategoryAndScroll={handleSelectCategoryAndScroll}
           onOpenAuth={() => setIsAuthModalOpen(true)}
         />
@@ -538,6 +942,8 @@ export default function App() {
         <CatalogSection
           items={filteredItems}
           totalCount={allItems.length}
+          sourceFilter={sourceFilter}
+          onSourceFilterChange={setSourceFilter}
           selectedCategory={selectedCategory}
           onCategoryChange={setSelectedCategory}
           selectedEra={selectedEra}
@@ -547,9 +953,14 @@ export default function App() {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           savedIds={savedIds}
+          likedIds={likedIds}
+          currentUserUid={currentUserUid}
           onToggleSave={handleToggleSave}
+          onToggleLike={handleToggleLike}
           onOpenItem={(id) => setActiveItemId(id)}
-          onOpenSuggest={() => setIsSuggestModalOpen(true)}
+          onEditItem={handleOpenEdit}
+          onDeleteItem={handleDeleteCommunityItem}
+          onOpenSuggest={handleOpenPublish}
           onResetFilters={handleResetFilters}
         />
 
@@ -560,18 +971,21 @@ export default function App() {
         onSelectCategory={handleSelectCategoryAndScroll}
         onOpenSaved={() => setIsSavedDrawerOpen(true)}
         onOpenAuth={() => setIsAuthModalOpen(true)}
-        isAuthenticated={Boolean(user)}
+        isAuthenticated={isAuthenticated}
       />
 
       <ItemDetailModal
         item={activeItem}
         relatedItems={relatedItems}
         isSaved={activeItem ? savedIds.includes(activeItem.id) : false}
-        isAuthenticated={Boolean(user)}
-        currentUserUid={user?.uid ?? null}
+        isLiked={activeItem ? likedIds.includes(activeItem.id) : false}
+        isAuthenticated={isAuthenticated}
+        currentUserUid={currentUserUid}
         userNote={activeItem ? (notesMap[activeItem.id] ?? '') : ''}
         onUpdateNote={handleUpdateNote}
         onToggleSave={handleToggleSave}
+        onToggleLike={handleToggleLike}
+        onEditCommunityItem={handleOpenEdit}
         onDeleteCommunityItem={handleDeleteCommunityItem}
         onSelectRelated={(id) => setActiveItemId(id)}
         onOpenAuth={() => setIsAuthModalOpen(true)}
@@ -580,7 +994,7 @@ export default function App() {
 
       <SavedListDrawer
         isOpen={isSavedDrawerOpen}
-        isAuthenticated={Boolean(user)}
+        isAuthenticated={isCloudAuthenticated}
         savedItems={savedItems}
         notesMap={notesMap}
         onClose={() => setIsSavedDrawerOpen(false)}
@@ -592,22 +1006,37 @@ export default function App() {
 
       <SuggestModal
         isOpen={isSuggestModalOpen}
-        isAuthenticated={Boolean(user)}
-        authorName={profile?.displayName ?? user?.displayName ?? null}
-        onClose={() => setIsSuggestModalOpen(false)}
+        isAuthenticated={isAuthenticated}
+        isCloudAuthenticated={isCloudAuthenticated}
+        authorName={activeDisplayName}
+        authorProvincia={activeProvincia}
+        editingItem={editingItem}
+        onClose={() => {
+          setIsSuggestModalOpen(false);
+          setEditingItem(null);
+        }}
         onOpenAuth={() => setIsAuthModalOpen(true)}
-        onAddRecommendation={handleAddRecommendation}
+        onPublishRecommendation={handlePublishRecommendation}
+        onUpdateRecommendation={handleUpdateRecommendation}
       />
 
       <AuthModal
         isOpen={isAuthModalOpen}
         user={user}
+        localProfile={localProfile}
         profile={profile}
         authLoading={authLoading}
         authError={authError}
+        dbError={dbError}
         onClose={() => setIsAuthModalOpen(false)}
+        onClearAuthError={() => setAuthError(null)}
         onGoogleSignIn={handleGoogleSignIn}
+        onEmailSignUp={handleEmailSignUp}
+        onEmailSignIn={handleEmailSignIn}
+        onRetryCloudProfileSync={handleRetryCloudProfileSync}
         onSaveProfile={handleSaveProfile}
+        onCreateOrUpdateLocalProfile={handleCreateOrUpdateLocalProfile}
+        onClearLocalProfile={handleClearLocalProfile}
         onSignOut={handleSignOut}
       />
     </div>

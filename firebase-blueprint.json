@@ -1,8 +1,8 @@
 {
   "entities": {
-    "UserPublicProfile": {
-      "title": "UserPublicProfile",
-      "description": "Public cultural reader profile without PII",
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public cultural reader profile stored at users/{uid} without PII",
       "type": "object",
       "properties": {
         "uid": {
@@ -16,14 +16,19 @@
           "minLength": 1,
           "maxLength": 80
         },
-        "province": {
+        "provincia": {
           "type": "string",
           "minLength": 1,
           "maxLength": 60
         },
-        "favoriteDiscipline": {
+        "disciplinaFavorita": {
           "type": "string",
-          "enum": ["libros", "cine", "teatro", "musica", "espacios"]
+          "enum": ["libros", "cine", "teatro", "musica", "espacios", "eventos"]
+        },
+        "bioBreve": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
         },
         "createdAt": {
           "type": "string",
@@ -34,7 +39,7 @@
           "format": "date-time"
         }
       },
-      "required": ["uid", "displayName", "province", "favoriteDiscipline", "createdAt", "updatedAt"]
+      "required": ["uid", "displayName", "provincia", "disciplinaFavorita", "bioBreve", "createdAt", "updatedAt"]
     },
     "UserPrivateInfo": {
       "title": "UserPrivateInfo",
@@ -94,7 +99,7 @@
     },
     "CommunityRecommendation": {
       "title": "CommunityRecommendation",
-      "description": "User-submitted Argentine cultural recommendation visible in the public catalog",
+      "description": "Community-contributed Argentine cultural recommendation",
       "type": "object",
       "properties": {
         "id": {
@@ -113,51 +118,61 @@
           "minLength": 2,
           "maxLength": 120
         },
+        "category": {
+          "type": "string",
+          "enum": ["libros", "cine", "teatro", "musica", "espacios", "eventos"]
+        },
         "creator": {
           "type": "string",
           "minLength": 2,
           "maxLength": 100
-        },
-        "year": {
-          "type": "integer"
-        },
-        "category": {
-          "type": "string",
-          "enum": ["libros", "cine", "teatro", "musica", "espacios"]
-        },
-        "era": {
-          "type": "string",
-          "enum": ["clasicos", "contemporaneo", "imperdibles"]
-        },
-        "genre": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
-        },
-        "location": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
         },
         "province": {
           "type": "string",
           "minLength": 1,
           "maxLength": 60
         },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "year": {
+          "type": "integer"
+        },
+        "yearLabel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "era": {
+          "type": "string",
+          "enum": ["clasicos", "contemporaneo", "under", "imperdibles"]
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
         "summary": {
           "type": "string",
-          "minLength": 5,
-          "maxLength": 400
+          "minLength": 30,
+          "maxLength": 600
         },
         "editorialEssay": {
           "type": "string",
-          "minLength": 5,
-          "maxLength": 1500
+          "minLength": 30,
+          "maxLength": 600
         },
         "whereToExperience": {
           "type": "string",
           "minLength": 2,
           "maxLength": 250
+        },
+        "pullQuote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
         },
         "authorUid": {
           "type": "string",
@@ -170,10 +185,22 @@
           "minLength": 1,
           "maxLength": 80
         },
+        "authorProvincia": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "likesCount": {
+          "type": "integer"
+        },
         "isPublic": {
           "type": "boolean"
         },
         "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
           "type": "string",
           "format": "date-time"
         }
@@ -182,27 +209,56 @@
         "id",
         "accessionCode",
         "title",
-        "creator",
-        "year",
         "category",
+        "creator",
+        "province",
+        "location",
+        "year",
+        "yearLabel",
         "era",
         "genre",
-        "location",
-        "province",
         "summary",
         "editorialEssay",
         "whereToExperience",
+        "pullQuote",
         "authorUid",
         "authorName",
+        "authorProvincia",
+        "likesCount",
         "isPublic",
-        "createdAt"
+        "createdAt",
+        "updatedAt"
       ]
+    },
+    "RecommendationLike": {
+      "title": "RecommendationLike",
+      "description": "Atomic user endorsement for a community recommendation",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "recId", "createdAt"]
     }
   },
   "firestore": {
-    "/users/{userId}/public/{docId}": {
-      "schema": { "$ref": "#/entities/UserPublicProfile" },
-      "description": "Public profile document (docId: profile) for a registered member"
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public basic profile for a registered member without PII"
     },
     "/users/{userId}/private/{docId}": {
       "schema": { "$ref": "#/entities/UserPrivateInfo" },
@@ -212,9 +268,13 @@
       "schema": { "$ref": "#/entities/SavedCultureItem" },
       "description": "Personal bookmarked cultural items and notes owned by the user"
     },
-    "/recommendations/{recId}": {
+    "/community_recommendations/{recId}": {
       "schema": { "$ref": "#/entities/CommunityRecommendation" },
-      "description": "Community-contributed Argentine cultural recommendations"
+      "description": "Public community-contributed Argentine cultural recommendations"
+    },
+    "/community_recommendations/{recId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/RecommendationLike" },
+      "description": "Per-user atomic endorsement on a community recommendation"
     }
   }
 }

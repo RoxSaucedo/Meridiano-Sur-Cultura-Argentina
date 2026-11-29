@@ -47,9 +47,9 @@ export function EditorialHero({
     {
       index: '04',
       category: 'espacios',
-      title: 'Museos, Libros y Música',
-      subtitle: 'MALBA, Grand Splendid, Piazzolla y Rock',
-      count: countsByCategory.musica + countsByCategory.espacios,
+      title: 'Museos, Música y Ciclos',
+      subtitle: 'MALBA, Piazzolla, Rock, Ferias y Espacios',
+      count: countsByCategory.musica + countsByCategory.espacios + countsByCategory.eventos,
     },
   ];
 

@@ -40,7 +40,40 @@ export const CATEGORY_META: Record<
     codePrefix: 'ESP',
     shortDesc: 'Arquitectura cultural, artes visuales y cafés notables.',
   },
+  eventos: {
+    label: 'Eventos y Ciclos',
+    singular: 'Eventos y Ciclos',
+    codePrefix: 'EVE',
+    shortDesc: 'Ferias del libro, festivales de cine, peñas y ciclos culturales.',
+  },
 };
+
+export const ARGENTINE_PROVINCES: string[] = [
+  'CABA',
+  'Buenos Aires',
+  'Catamarca',
+  'Chaco',
+  'Chubut',
+  'Córdoba',
+  'Corrientes',
+  'Entre Ríos',
+  'Formosa',
+  'Jujuy',
+  'La Pampa',
+  'La Rioja',
+  'Mendoza',
+  'Misiones',
+  'Neuquén',
+  'Río Negro',
+  'Salta',
+  'San Juan',
+  'San Luis',
+  'Santa Cruz',
+  'Santa Fe',
+  'Santiago del Estero',
+  'Tierra del Fuego',
+  'Tucumán',
+];
 
 export const CULTURAL_DOSSIERS: CulturalDossier[] = [
   {

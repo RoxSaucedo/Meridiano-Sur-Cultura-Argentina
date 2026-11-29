@@ -92,6 +92,15 @@ export function Footer({
                   Arte y Espacios
                 </button>
               </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onSelectCategory('eventos')}
+                  className="hover:text-[#0B5394] transition-colors cursor-pointer"
+                >
+                  Eventos y Ciclos
+                </button>
+              </li>
             </ul>
           </div>
 

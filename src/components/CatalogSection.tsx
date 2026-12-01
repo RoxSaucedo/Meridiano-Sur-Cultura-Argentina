@@ -1,6 +1,20 @@
-import { Bookmark, Check, Pencil, Plus, Search, Sun, ThumbsUp, Trash2, X } from 'lucide-react';
+import {
+  Accessibility,
+  Bookmark,
+  Check,
+  Pencil,
+  Plus,
+  Search,
+  Sparkles,
+  Sun,
+  ThumbsUp,
+  TicketCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { CATEGORY_META } from '../data/cultureCatalog';
 import { CultureCategory, CultureEra, CultureItem } from '../types/culture';
+import { getCudBadgeLabel, getWheelchairLabel } from '../utils/accessibilityLabels';
 
 export type SortOrder = 'curated' | 'newest' | 'oldest';
 export type SourceFilter = 'all' | 'editorial' | 'community';
@@ -14,6 +28,10 @@ interface CatalogSectionProps {
   onCategoryChange: (cat: CultureCategory | 'all') => void;
   selectedEra: CultureEra | 'all';
   onEraChange: (era: CultureEra | 'all') => void;
+  wheelchairOnly: boolean;
+  onToggleWheelchairOnly: () => void;
+  cudOnly: boolean;
+  onToggleCudOnly: () => void;
   sortOrder: SortOrder;
   onSortChange: (sort: SortOrder) => void;
   searchQuery: string;
@@ -27,6 +45,7 @@ interface CatalogSectionProps {
   onEditItem: (item: CultureItem) => void;
   onDeleteItem: (id: string) => void;
   onOpenSuggest: () => void;
+  onOpenAccessibilityAssistant: () => void;
   onResetFilters: () => void;
 }
 
@@ -63,6 +82,10 @@ export function CatalogSection({
   onCategoryChange,
   selectedEra,
   onEraChange,
+  wheelchairOnly,
+  onToggleWheelchairOnly,
+  cudOnly,
+  onToggleCudOnly,
   sortOrder,
   onSortChange,
   searchQuery,
@@ -76,12 +99,15 @@ export function CatalogSection({
   onEditItem,
   onDeleteItem,
   onOpenSuggest,
+  onOpenAccessibilityAssistant,
   onResetFilters,
 }: CatalogSectionProps) {
   const hasActiveFilters =
     sourceFilter !== 'all' ||
     selectedCategory !== 'all' ||
     selectedEra !== 'all' ||
+    wheelchairOnly ||
+    cudOnly ||
     searchQuery.trim().length > 0;
 
   return (
@@ -98,7 +124,7 @@ export function CatalogSection({
             </h2>
           </div>
 
-          <div className="flex items-center gap-4 shrink-0">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
             <span className="font-mono text-xs text-[#526D88] tabular-nums">
               {items.length} de {totalCount} fichas
             </span>
@@ -204,6 +230,51 @@ export function CatalogSection({
             })}
           </div>
 
+          {/* Row 3: Quick Accessibility & CUD Filters + AI Query CTA */}
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-[#F5F9FD] border border-[#C5DCF2] rounded-md">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#0B5394] mr-1">
+                Accesibilidad:
+              </span>
+              <button
+                type="button"
+                aria-pressed={wheelchairOnly}
+                onClick={onToggleWheelchairOnly}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-sm border transition-colors cursor-pointer min-h-[36px] ${
+                  wheelchairOnly
+                    ? 'bg-[#0B5394] border-[#0B5394] text-white'
+                    : 'bg-white border-[#C5DCF2] text-[#0B2239] hover:border-[#0B5394] hover:text-[#0B5394]'
+                }`}
+              >
+                <Accessibility className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Acceso movilidad reducida</span>
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={cudOnly}
+                onClick={onToggleCudOnly}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-sm border transition-colors cursor-pointer min-h-[36px] ${
+                  cudOnly
+                    ? 'bg-[#FFF8E7] border-[#D99B16] text-[#8A5E00]'
+                    : 'bg-white border-[#C5DCF2] text-[#0B2239] hover:border-[#D99B16] hover:text-[#8A5E00]'
+                }`}
+              >
+                <TicketCheck className="w-3.5 h-3.5 text-[#D99B16]" aria-hidden="true" />
+                <span>Acepta CUD</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenAccessibilityAssistant}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-white border border-[#0B5394] text-[#0B5394] rounded-sm hover:bg-[#EAF3FB] transition-colors cursor-pointer min-h-[36px]"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#D99B16]" aria-hidden="true" />
+              <span>Consultar accesibilidad y CUD (IA)</span>
+            </button>
+          </div>
+
           {/* Search Input */}
           <div className="relative">
             <Search
@@ -214,7 +285,7 @@ export function CatalogSection({
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Buscar por título, autor, provincia, evento o colaborador..."
+              placeholder="Buscar por título, autor, provincia, sala, CUD o colaborador..."
               aria-label="Buscar en el catálogo cultural"
               className="w-full pl-10 pr-10 py-2.5 text-sm bg-[#F5F9FD] border border-[#C5DCF2] rounded-md text-[#0B2239] placeholder:text-[#526D88] focus:outline-none focus:border-[#0B5394] focus:ring-1 focus:ring-[#0B5394] min-h-[44px]"
             />
@@ -238,8 +309,8 @@ export function CatalogSection({
               No se encontraron obras con esos criterios
             </p>
             <p className="mt-2 text-sm text-[#3A546E] max-w-md mx-auto">
-              Probá ampliando los filtros de disciplina o sé la primera persona en publicar una
-              recomendación en esta categoría.
+              Probá ampliando los filtros de disciplina o accesibilidad, o consultá otro espacio
+              cultural argentino con el asistente de IA.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               {hasActiveFilters && (
@@ -251,6 +322,14 @@ export function CatalogSection({
                   Restablecer filtros
                 </button>
               )}
+              <button
+                type="button"
+                onClick={onOpenAccessibilityAssistant}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 text-xs font-semibold bg-white border border-[#C5DCF2] text-[#0B2239] rounded-md hover:border-[#0B5394] transition-colors cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#D99B16]" aria-hidden="true" />
+                <span>Consultar otro espacio con IA</span>
+              </button>
               <button
                 type="button"
                 onClick={onOpenSuggest}
@@ -269,6 +348,7 @@ export function CatalogSection({
               const isOwner = Boolean(currentUserUid && item.authorUid === currentUserUid);
               const catMeta = CATEGORY_META[item.category];
               const displayYear = item.yearLabel || (item.year > 0 ? String(item.year) : null);
+              const acc = item.accessibility;
 
               return (
                 <article
@@ -319,6 +399,35 @@ export function CatalogSection({
                     <p className="mt-3.5 text-sm text-[#3A546E] leading-relaxed line-clamp-3">
                       {item.summary}
                     </p>
+
+                    {/* Sober Accessibility & CUD indicators */}
+                    {acc && (
+                      <div className="mt-4 pt-3 border-t border-[#DCEBFA] flex flex-wrap gap-1.5 text-[11px] font-medium">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm border ${
+                            acc.wheelchairAccess === 'total'
+                              ? 'bg-[#EAF3FB] border-[#6CB4EE] text-[#0B5394]'
+                              : acc.wheelchairAccess === 'parcial'
+                                ? 'bg-white border-[#C5DCF2] text-[#0B2239]'
+                                : 'bg-white border-[#DCEBFA] text-[#526D88]'
+                          }`}
+                        >
+                          <Accessibility className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>{getWheelchairLabel(acc.wheelchairAccess)}</span>
+                        </span>
+
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm border ${
+                            acc.cudAccepted === 'si' || acc.cudAccepted === 'con_reserva'
+                              ? 'bg-[#FFF8E7] border-[#D99B16]/70 text-[#8A5E00]'
+                              : 'bg-white border-[#DCEBFA] text-[#526D88]'
+                          }`}
+                        >
+                          <TicketCheck className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>{getCudBadgeLabel(acc.cudAccepted)}</span>
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Card Footer Actions */}

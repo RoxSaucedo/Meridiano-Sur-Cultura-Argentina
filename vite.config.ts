@@ -6,8 +6,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    base: '/Meridiano-Sur-Cultura-Argentina/',
-    plugins: [     
+    base: process.env.GITHUB_ACTIONS === 'true' ? '/Meridiano-Sur-Cultura-Argentina/' : '/',
+    plugins: [
       react(),
       tailwindcss(),
       // Copies src/assets into dist/ so root-relative URLs like

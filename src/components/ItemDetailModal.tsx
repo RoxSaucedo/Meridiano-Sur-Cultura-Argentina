@@ -1,7 +1,23 @@
 import { useEffect } from 'react';
-import { Bookmark, Check, Pencil, Sun, ThumbsUp, Trash2, X } from 'lucide-react';
+import {
+  Accessibility,
+  Bookmark,
+  Check,
+  Pencil,
+  Sparkles,
+  Sun,
+  ThumbsUp,
+  TicketCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { CATEGORY_META } from '../data/cultureCatalog';
 import { CultureItem } from '../types/culture';
+import {
+  getCompanionLabel,
+  getCudLabel,
+  getWheelchairShortLabel,
+} from '../utils/accessibilityLabels';
 import { EditorialImage } from './EditorialImage';
 
 interface ItemDetailModalProps {
@@ -19,6 +35,7 @@ interface ItemDetailModalProps {
   onDeleteCommunityItem: (id: string) => Promise<void>;
   onSelectRelated: (id: string) => void;
   onOpenAuth: () => void;
+  onOpenAccessibilityAssistant: (spaceName: string, location: string, category: string) => void;
   onClose: () => void;
 }
 
@@ -37,6 +54,7 @@ export function ItemDetailModal({
   onDeleteCommunityItem,
   onSelectRelated,
   onOpenAuth,
+  onOpenAccessibilityAssistant,
   onClose,
 }: ItemDetailModalProps) {
   useEffect(() => {
@@ -54,6 +72,14 @@ export function ItemDetailModal({
   const isCommunity = Boolean(item.isUserSubmitted);
   const isOwnContribution = Boolean(currentUserUid && item.authorUid === currentUserUid);
   const displayYear = item.yearLabel || (item.year > 0 ? String(item.year) : 'Período abierto');
+  const acc = item.accessibility;
+
+  const suggestedSpaceForAi =
+    item.category === 'espacios' || item.category === 'teatro' || item.category === 'eventos'
+      ? item.title
+      : item.whereToExperience;
+  const suggestedLocationForAi =
+    item.location !== item.province ? `${item.location}, ${item.province}` : item.province;
 
   return (
     <div
@@ -253,6 +279,96 @@ export function ItemDetailModal({
               )}
             </blockquote>
           )}
+
+          {/* Accessibility & CUD Block */}
+          <section
+            aria-labelledby={`acc-heading-${item.id}`}
+            className="mt-7 p-5 bg-[#F5F9FD] border border-[#C5DCF2] rounded-sm space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#DCEBFA]">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-[#0B5394]">
+                  Derechos Culturales e Infraestructura
+                </p>
+                <h3
+                  id={`acc-heading-${item.id}`}
+                  className="font-serif text-xl font-semibold text-[#0B2239]"
+                >
+                  Accesibilidad y CUD
+                </h3>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenAccessibilityAssistant(
+                    suggestedSpaceForAi,
+                    suggestedLocationForAi,
+                    catMeta.label
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white border border-[#0B5394] text-[#0B5394] rounded-sm hover:bg-[#EAF3FB] transition-colors cursor-pointer min-h-[36px]"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#D99B16]" aria-hidden="true" />
+                <span>Consultar accesibilidad y CUD</span>
+              </button>
+            </div>
+
+            {acc ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="p-3 bg-white border border-[#DCEBFA] rounded-sm">
+                    <p className="font-semibold text-[#0B5394] flex items-center gap-1.5">
+                      <Accessibility className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Movilidad reducida</span>
+                    </p>
+                    <p className="mt-1 font-semibold text-[#0B2239]">
+                      {getWheelchairShortLabel(acc.wheelchairAccess)}
+                    </p>
+                  </div>
+
+                  <div className="p-3 bg-white border border-[#DCEBFA] rounded-sm">
+                    <p className="font-semibold text-[#8A5E00] flex items-center gap-1.5">
+                      <TicketCheck className="w-3.5 h-3.5 text-[#D99B16]" aria-hidden="true" />
+                      <span>Política CUD</span>
+                    </p>
+                    <p className="mt-1 font-semibold text-[#0B2239]">
+                      {getCudLabel(acc.cudAccepted)}
+                    </p>
+                  </div>
+
+                  <div className="p-3 bg-white border border-[#DCEBFA] rounded-sm">
+                    <p className="font-semibold text-[#0B5394]">Acompañante</p>
+                    <p className="mt-1 font-semibold text-[#0B2239]">
+                      {getCompanionLabel(acc.includesCompanion)}
+                    </p>
+                  </div>
+                </div>
+
+                <dl className="space-y-2.5 text-xs text-[#3A546E]">
+                  <div>
+                    <dt className="font-semibold text-[#0B2239]">Infraestructura física:</dt>
+                    <dd className="mt-0.5 leading-relaxed">{acc.details}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-[#0B2239]">Gestión de entrada con CUD:</dt>
+                    <dd className="mt-0.5 leading-relaxed">{acc.cudInstructions}</dd>
+                  </div>
+                </dl>
+
+                <p className="text-[11px] text-[#8A5E00] bg-[#FFF8E7] border border-[#D99B16]/50 px-3 py-2 rounded-sm">
+                  {acc.verificationNote}
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-[#3A546E] leading-relaxed">
+                Esta ficha corresponde a una obra o publicación general. Si planeás visitar una
+                sala, librería o cine para disfrutarla, podés usar{' '}
+                <strong className="text-[#0B2239]">«Consultar accesibilidad y CUD»</strong> para
+                verificar rampas, ascensores y cupos con CUD del espacio específico.
+              </p>
+            )}
+          </section>
 
           {/* Personal Note Box */}
           <div className="mt-7 p-5 bg-[#EAF3FB]/70 border border-[#C5DCF2] rounded-sm">

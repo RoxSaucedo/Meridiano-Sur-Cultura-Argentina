@@ -250,9 +250,20 @@ export const INITIAL_CATALOG: CultureItem[] = [
     summary: 'Dos estafadores improvisan un golpe maestro alrededor de una plancha de estampillas falsificadas durante veinticuatro horas en Buenos Aires.',
     editorialEssay:
       'Con actuaciones inolvidables de Ricardo Darín y Gastón Pauls, Bielinsky construyó un mecanismo narrativo sin fisuras que retrata con agudeza la desconfianza y la crisis económica de fin de siglo en la ciudad.',
-    whereToExperience: 'Cine Gaumont (ciclos de cine clásico), Museo del Cine Pablo Ducrós Hicken y plataformas de streaming.',
+    whereToExperience: 'Cine Gaumont (Av. Rivadavia 1635, ciclos de cine clásico), Museo del Cine Pablo Ducrós Hicken y plataformas de streaming.',
     pullQuote: 'Putos no faltan, lo que faltan son financistas.',
     quoteAttribution: 'Marcos (Ricardo Darín) en Nueve Reinas',
+    accessibility: {
+      wheelchairAccess: 'parcial',
+      cudAccepted: 'si',
+      includesCompanion: 'segun_cud',
+      details:
+        'En el Cine Gaumont (Espacio INCAA), la Sala Leonardo Favio ubicada en planta baja cuenta con ingreso accesible desde vereda; el acceso a salas de pisos superiores por ascensor requiere verificación previa.',
+      cudInstructions:
+        'Presentar CUD vigente y DNI en la boletería del Cine Gaumont al retirar la localidad para la función deseada; sujeto a capacidad de sala.',
+      verificationNote:
+        'Confirmar previamente en boletería en qué sala se proyecta el ciclo y el funcionamiento del ascensor/sanitario adaptado.',
+    },
   },
   {
     id: 'cin-la-cienaga',
@@ -357,6 +368,17 @@ export const INITIAL_CATALOG: CultureItem[] = [
     whereToExperience: 'Teatro Timbre 4 (México 3554, Boedo, Buenos Aires).',
     image: 'src/assets/images/teatro_corrientes_escena_1795401974069.jpg',
     imageAlt: 'Escenario del circuito independiente porteño bajo luz cenital cálida',
+    accessibility: {
+      wheelchairAccess: 'parcial',
+      cudAccepted: 'con_reserva',
+      includesCompanion: 'segun_cud',
+      details:
+        'Sala independiente instalada en una casona reciclada de Boedo con dos espacios (Sala Boedo y Sala México); existen sectores con desniveles y pasillos estrechos según la sala asignada.',
+      cudInstructions:
+        'Contactar con anticipación a la boletería de Timbre 4 antes de asistir para consultar cupo CUD disponible y coordinar ubicación accesible en sala.',
+      verificationNote:
+        'A confirmar con el espacio antes de comprar entradas: validar en qué sala se realiza la función y las condiciones de ingreso para silla de ruedas.',
+    },
   },
   {
     id: 'tea-esperando-carroza',
@@ -372,9 +394,20 @@ export const INITIAL_CATALOG: CultureItem[] = [
     summary: 'La desaparición de Mamá Cora desata un torbellino de hipocresía familiar, enredos y humor feroz en un almuerzo de domingo.',
     editorialEssay:
       'Antes de su inmortal versión cinematográfica de 1985, la pieza teatral de Langsner consolidó la tradición del grotesco rioplatense contemporáneo: reírse de nuestras miserias domésticas con una crueldad entrañable.',
-    whereToExperience: 'Repuesta periódicamente en el Teatro Nacional Cervantes y salas provinciales.',
+    whereToExperience: 'Repuesta periódicamente en el Teatro Nacional Cervantes (Libertad 815, CABA) y salas provinciales.',
     pullQuote: '¡Tres empanadas que le sobraron de ayer para dos personas!',
     quoteAttribution: 'Antonio Musicardi',
+    accessibility: {
+      wheelchairAccess: 'parcial',
+      cudAccepted: 'con_reserva',
+      includesCompanion: 'segun_cud',
+      details:
+        'El Teatro Nacional Cervantes (edificio histórico de 1921) cuenta con ingreso adaptado, ascensor hacia platea de la sala María Guerrero y sanitarios accesibles; palcos altos conservan escaleras.',
+      cudInstructions:
+        'Las localidades gratuitas para personas con CUD en el Teatro Nacional Cervantes se reservan con anticipación a través de su boletería oficial o canales habilitados presentando CUD y DNI.',
+      verificationNote:
+        'Confirmar sala vigente de la programación y disponibilidad de cupos accesibles directamente con la boletería del teatro.',
+    },
   },
   {
     id: 'tea-teatro-colon',
@@ -394,6 +427,17 @@ export const INITIAL_CATALOG: CultureItem[] = [
     whereToExperience: 'Entradas anticipadas y localidades accesibles de pie ("paraíso") en teatrocolon.org.ar y boletería de Tucumán 1171.',
     image: 'src/assets/images/hero_teatro_colon_1795401973328.jpg',
     imageAlt: 'Interior dorado y palcos de terciopelo del Teatro Colón de Buenos Aires',
+    accessibility: {
+      wheelchairAccess: 'total',
+      cudAccepted: 'con_reserva',
+      includesCompanion: 'segun_cud',
+      details:
+        'Acceso adaptado con rampa y ascensores hacia la sala principal y espacios públicos, sanitarios adaptados y ubicaciones específicas reservadas para personas usuarias de silla de ruedas.',
+      cudInstructions:
+        'Tramitar el cupo gratuito con anticipación mediante el formulario web oficial de Entradas CUD del Teatro Colón o en boletería (Tucumán 1171) con CUD vigente y DNI.',
+      verificationNote:
+        'Los cupos CUD por función y visita guiada son limitados; confirmar puerta de acceso asistido y disponibilidad de ubicaciones al reservar.',
+    },
   },
   {
     id: 'tea-el-amateur',
@@ -409,7 +453,18 @@ export const INITIAL_CATALOG: CultureItem[] = [
     summary: 'Un ciclista obsesivo de pueblo busca batir un récord imposible mientras descubre el verdadero valor de la amistad.',
     editorialEssay:
       'Con estructura despojada y enorme humanidad, El amateur demuestra cómo el teatro argentino logra convertir una anécdota de provincia en una metáfora universal sobre los sueños tenaces.',
-    whereToExperience: 'Chacarerean Teatre (Palermo) y giras regulares por teatros del interior.',
+    whereToExperience: 'Chacarerean Teatre (Nicaragua 5565, Palermo) y giras regulares por teatros del interior.',
+    accessibility: {
+      wheelchairAccess: 'no_verificado',
+      cudAccepted: 'con_reserva',
+      includesCompanion: 'segun_cud',
+      details:
+        'La obra rota entre Chacarerean Teatre y teatros provinciales; la presencia de rampas, desniveles o baños adaptados varía según la sala de programación.',
+      cudInstructions:
+        'Consultar en la boletería de la sala donde se presente la función con 48 a 72 horas de anticipación, indicando requerimiento de ubicación accesible y CUD.',
+      verificationNote:
+        'A confirmar con el espacio de la fecha elegida antes de adquirir entradas.',
+    },
   },
   {
     id: 'tea-petroleo',
@@ -425,7 +480,18 @@ export const INITIAL_CATALOG: CultureItem[] = [
     summary: 'Cuatro actrices interpretan a operarios petroleros en un campamento patagónico, tensando el humor y los códigos de género.',
     editorialEssay:
       'Nacida en el Complejo Teatral de Buenos Aires, la obra se convirtió en un hito de taquilla y crítica al unir el rigor del teatro experimental con una comedia popular de enorme inteligencia escénica.',
-    whereToExperience: 'Funciones especiales en Av. Corrientes y festivales teatrales de Córdoba y Rosario.',
+    whereToExperience: 'Funciones especiales en Av. Corrientes (Teatro Metropolitan) y festivales teatrales de Córdoba y Rosario.',
+    accessibility: {
+      wheelchairAccess: 'parcial',
+      cudAccepted: 'con_reserva',
+      includesCompanion: 'segun_cud',
+      details:
+        'En el Complejo Teatral de Buenos Aires (CTBA) y salas principales de Av. Corrientes como Metropolitan existen accesos en platea baja y sanitarios adaptados, sujetos a cada sala.',
+      cudInstructions:
+        'Solicitar el cupo CUD con anticipación en la boletería o plataforma habilitada por la sala vigente en cartelera presentando CUD y DNI.',
+      verificationNote:
+        'Confirmar sala actual en cartelera, disponibilidad del cupo CUD y ubicación reservada en platea.',
+    },
   },
 
   // MÚSICA
@@ -443,9 +509,20 @@ export const INITIAL_CATALOG: CultureItem[] = [
     summary: 'La revolución armónica y rítmica que sacó al tango de la pista tradicional para llevarlo a las salas de concierto del mundo.',
     editorialEssay:
       'Piazzolla incorporó el contrapunto barroco, el nervio del jazz y la electricidad urbana sin perder jamás la melancolía del bandoneón. Escuchar sus conciertos en vivo con el Quinteto Astor Piazzolla o en el Konex sigue siendo una experiencia eléctrica.',
-    whereToExperience: 'Fundación Piazzolla, Café de los Angelitos y conciertos de cámara en CCK / Palacio Libertad.',
+    whereToExperience: 'Fundación Piazzolla, Café de los Angelitos y conciertos de cámara en Palacio Libertad (ex CCK, Sarmiento 151).',
     pullQuote: 'Mi música no es tango, es música contemporánea de Buenos Aires.',
     quoteAttribution: 'Astor Piazzolla',
+    accessibility: {
+      wheelchairAccess: 'total',
+      cudAccepted: 'si',
+      includesCompanion: 'segun_cud',
+      details:
+        'El Palacio Libertad (Sarmiento 151, CABA) cuenta con rampas de ingreso, ascensores amplios a todos los auditorios y salas de exhibición, y sanitarios adaptados.',
+      cudInstructions:
+        'Las actividades y conciertos en el Palacio Libertad son gratuitos; para conciertos con reserva de entrada, solicitar ingreso accesible/prioritario con CUD en los canales oficiales del centro.',
+      verificationNote:
+        'En otras sedes mencionadas (como tanguerías comerciales), confirmar accesibilidad y cupo CUD directamente en boletería.',
+    },
   },
   {
     id: 'mus-clics-modernos',
@@ -495,7 +572,18 @@ export const INITIAL_CATALOG: CultureItem[] = [
     summary: 'El testamento artístico de "La Negra", reuniendo zambas, chacareras y canciones populares junto a voces de todo el continente.',
     editorialEssay:
       'Desde la zamba tucumana hasta los duetos con Spinetta, Charly García y Caetano Veloso, Cantora sintetiza la amplitud espiritual de la música de raíz argentina y su diálogo permanente con la canción urbana.',
-    whereToExperience: 'Museo Casa Natal de Mercedes Sosa en Tucumán y ediciones discográficas.',
+    whereToExperience: 'Museo Casa Natal de Mercedes Sosa (Pasaje Calixto del Corro 344, San Miguel de Tucumán) y ediciones discográficas.',
+    accessibility: {
+      wheelchairAccess: 'no_verificado',
+      cudAccepted: 'no_verificado',
+      includesCompanion: 'no_verificado',
+      details:
+        'Al tratarse de una casa histórica en San Miguel de Tucumán, no hay confirmación documental verificada sobre rampas, ancho de puertas ni sanitario adaptado.',
+      cudInstructions:
+        'Consultar previamente en la recepción o Secretaría de Cultura de Tucumán si el museo aplica gratuidad o acceso asistido con CUD.',
+      verificationNote:
+        'A confirmar con el espacio antes de planificar la visita presencial.',
+    },
   },
 
   // ARTE Y ESPACIOS
@@ -516,6 +604,17 @@ export const INITIAL_CATALOG: CultureItem[] = [
     whereToExperience: 'Abierto de miércoles a lunes en Palermo; arancel reducido los miércoles.',
     image: 'src/assets/images/cultura_malba_arte_1795401972827.jpg',
     imageAlt: 'Interior arquitectónico de galería con luz natural y obras geométricas modernistas',
+    accessibility: {
+      wheelchairAccess: 'total',
+      cudAccepted: 'si',
+      includesCompanion: 'segun_cud',
+      details:
+        'Edificio sin barreras con ingreso a nivel desde Av. Figueroa Alcorta, ascensores a todos los niveles y salas (incluido subsuelo de cine), sanitarios adaptados y préstamo de sillas de ruedas en recepción.',
+      cudInstructions:
+        'Presentar CUD vigente (físico o digital en Mi Argentina) y DNI en boletería para el ingreso gratuito a exposiciones. Para funciones de MALBA Cine, retirar entrada con anticipación.',
+      verificationNote:
+        'Confirmar disponibilidad de cupo en sala de cine o visitas guiadas accesibles en malba.org.ar.',
+    },
   },
   {
     id: 'esp-ateneo',
@@ -533,6 +632,17 @@ export const INITIAL_CATALOG: CultureItem[] = [
     editorialEssay:
       'Sus palcos ahora funcionan como gabinetes de lectura y el escenario bajo el telón de terciopelo alberga un café donde leer mientras la cúpula pintada por Nazareno Orlandi domina la sala.',
     whereToExperience: 'Entrada libre todos los días en Recoleta.',
+    accessibility: {
+      wheelchairAccess: 'parcial',
+      cudAccepted: 'no_aplica',
+      includesCompanion: 'no_verificado',
+      details:
+        'La planta baja (salón principal y sector del café sobre el antiguo escenario) es accesible y hay ascensor hacia otros pisos de librería, pero los palcos laterales conservan escalones patrimoniales de 1919.',
+      cudInstructions:
+        'No aplica CUD para el ingreso porque la librería tiene entrada libre y gratuita todos los días para todo público.',
+      verificationNote:
+        'Consultar con el personal en planta baja por el uso del ascensor y ubicación de sanitarios adaptados en el edificio.',
+    },
   },
   {
     id: 'esp-proa',
@@ -549,6 +659,17 @@ export const INITIAL_CATALOG: CultureItem[] = [
     editorialEssay:
       'El recorrido por La Boca conecta a Proa con el Museo Benito Quinquela Martín y los ateliers históricos del barrio, componiendo un circuito pictórico único de la identidad portuaria argentina.',
     whereToExperience: 'De miércoles a domingo en La Boca; consultar programación de charlas y librería Proa.',
+    accessibility: {
+      wheelchairAccess: 'total',
+      cudAccepted: 'si',
+      includesCompanion: 'segun_cud',
+      details:
+        'Ingreso a nivel desde la vereda frente a la Vuelta de Rocha, ascensor interno que comunica las cuatro salas, el auditorio y el café/terraza, además de sanitarios adaptados.',
+      cudInstructions:
+        'Presentar CUD vigente y DNI directamente en recepción para acceder de forma gratuita; para charlas o ciclos en auditorio, conviene llegar con anticipación o avisar por correo.',
+      verificationNote:
+        'Confirmar en proa.org la disponibilidad del ascensor y actividades con aforo reducido antes de asistir.',
+    },
   },
 ];
 
@@ -562,9 +683,51 @@ export const FEDERAL_ROUTES: FederalRoute[] = [
     overview:
       'Buenos Aires concentra la mayor densidad de librerías y salas teatrales de habla hispana. Un día ideal comienza entre mesas de saldo y primeras ediciones en Avenida Corrientes, continúa con una función en Boedo o Villa Crespo y termina en un bar notable de San Telmo.',
     highlights: [
-      { label: 'Mañana', detail: 'Recorrido arquitectónico y lectura en El Ateneo Grand Splendid y MALBA.' },
-      { label: 'Tarde', detail: 'Función de cine nacional en el Cine Gaumont o caminata por el Distrito de las Artes en La Boca.' },
-      { label: 'Noche', detail: 'Obra en Timbre 4 o función lírica en el Teatro Colón, seguida de tertulia en Café Tortoni o Los Galgos.' },
+      {
+        label: 'Mañana',
+        venueName: 'El Ateneo Grand Splendid y MALBA',
+        detail: 'Recorrido arquitectónico y lectura en El Ateneo Grand Splendid y MALBA.',
+        accessibility: {
+          wheelchairAccess: 'total',
+          cudAccepted: 'si',
+          includesCompanion: 'segun_cud',
+          details:
+            'MALBA cuenta con acceso total por ascensor y sanitarios adaptados; El Ateneo ofrece planta baja y ascensor, con escalones en palcos antiguos.',
+          cudInstructions:
+            'El Ateneo es de entrada libre; MALBA otorga ingreso gratuito presentando CUD vigente y DNI en boletería.',
+          verificationNote: 'Confirmar cupos si asistís a proyecciones de MALBA Cine.',
+        },
+      },
+      {
+        label: 'Tarde',
+        venueName: 'Cine Gaumont y Fundación Proa',
+        detail: 'Función de cine nacional en el Cine Gaumont o caminata por el Distrito de las Artes en La Boca.',
+        accessibility: {
+          wheelchairAccess: 'parcial',
+          cudAccepted: 'si',
+          includesCompanion: 'segun_cud',
+          details:
+            'Fundación Proa tiene accesibilidad integral por ascensor; Cine Gaumont ofrece ingreso accesible a la sala de planta baja.',
+          cudInstructions:
+            'Retirar localidad en boletería del Cine Gaumont o recepción de Proa presentando CUD vigente y DNI.',
+          verificationNote: 'Confirmar sala asignada en Cine Gaumont y recorrido peatonal en La Boca.',
+        },
+      },
+      {
+        label: 'Noche',
+        venueName: 'Timbre 4, Teatro Colón y Café Tortoni',
+        detail: 'Obra en Timbre 4 o función lírica en el Teatro Colón, seguida de tertulia en Café Tortoni o Los Galgos.',
+        accessibility: {
+          wheelchairAccess: 'parcial',
+          cudAccepted: 'con_reserva',
+          includesCompanion: 'segun_cud',
+          details:
+            'Teatro Colón posee acceso adaptado y ubicaciones reservadas; en Timbre 4 y bares notables antiguos el acceso puede incluir desniveles.',
+          cudInstructions:
+            'En Teatro Colón y Timbre 4 el cupo CUD requiere reserva previa en web o boletería.',
+          verificationNote: 'Confirmar sala en Timbre 4 y disponibilidad de acceso sin escalones en bares notables.',
+        },
+      },
     ],
     relatedItemIds: ['lib-ficciones', 'tea-coleman', 'tea-teatro-colon', 'esp-malba'],
   },
@@ -577,9 +740,51 @@ export const FEDERAL_ROUTES: FederalRoute[] = [
     overview:
       'La escena cordobesa combina la tradición reformista de su universidad con una vibrante producción de cine independiente, dramaturgia joven y museos instalados en casonas patrimoniales de Nueva Córdoba y Barrio Güemes.',
     highlights: [
-      { label: 'Cine de autor', detail: 'Cineclub Municipal Hugo del Carril (Bv. San Juan 49), faro del cine nacional y ciclos retrospectivos.' },
-      { label: 'Museos', detail: 'Museo Emilio Caraffa y Palacio Ferreyra (Evita), con colecciones esenciales de pintura argentina.' },
-      { label: 'Libros y escena', detail: 'Librerías independientes de Barrio Güemes y salas de teatro como DocumentA/Escénicas.' },
+      {
+        label: 'Cine de autor',
+        venueName: 'Cineclub Municipal Hugo del Carril',
+        detail: 'Cineclub Municipal Hugo del Carril (Bv. San Juan 49), faro del cine nacional y ciclos retrospectivos.',
+        accessibility: {
+          wheelchairAccess: 'no_verificado',
+          cudAccepted: 'no_verificado',
+          includesCompanion: 'no_verificado',
+          details:
+            'Edificio institucional en Bv. San Juan 49; no se encuentra confirmada en esta guía la configuración actual de rampas, ascensor o sanitario adaptado de su sala.',
+          cudInstructions:
+            'Consultar en boletería municipal el cupo gratuito o bonificado con CUD antes de la función.',
+          verificationNote: 'A confirmar con el espacio antes de asistir.',
+        },
+      },
+      {
+        label: 'Museos',
+        venueName: 'Museo Emilio Caraffa y Palacio Ferreyra',
+        detail: 'Museo Emilio Caraffa y Palacio Ferreyra (Evita), con colecciones esenciales de pintura argentina.',
+        accessibility: {
+          wheelchairAccess: 'parcial',
+          cudAccepted: 'si',
+          includesCompanion: 'segun_cud',
+          details:
+            'El Museo Emilio Caraffa cuenta con rampa de ingreso, ascensor entre niveles y baños adaptados; el Palacio Ferreyra dispone de rampa y ascensor aunque conserva sectores patrimoniales.',
+          cudInstructions:
+            'Los museos provinciales de Córdoba otorgan entrada gratuita presentando CUD vigente y DNI en recepción.',
+          verificationNote: 'Confirmar funcionamiento del ascensor y horarios vigentes en la Agencia Córdoba Cultura.',
+        },
+      },
+      {
+        label: 'Libros y escena',
+        venueName: 'Librerías de Güemes y DocumentA/Escénicas',
+        detail: 'Librerías independientes de Barrio Güemes y salas de teatro como DocumentA/Escénicas.',
+        accessibility: {
+          wheelchairAccess: 'no_verificado',
+          cudAccepted: 'no_verificado',
+          includesCompanion: 'no_verificado',
+          details:
+            'Salas independientes y locales de Barrio Güemes presentan condiciones arquitectónicas heterogéneas (casas antiguas o veredas angostas).',
+          cudInstructions:
+            'En salas teatrales independientes consultar previamente por disponibilidad de cupo CUD y ubicación en planta baja.',
+          verificationNote: 'A confirmar directamente con cada librería o sala teatral.',
+        },
+      },
     ],
     relatedItemIds: ['cin-la-cienaga', 'lib-las-cosas-que-perdimos', 'tea-petroleo'],
   },
@@ -592,9 +797,50 @@ export const FEDERAL_ROUTES: FederalRoute[] = [
     overview:
       'Cuna de Antonio Berni, Roberto Fontanarrosa y Fito Páez, Rosario ofrece un corredor cultural frente al Paraná que enlaza museos en antiguos silos portuarios, cafés históricos y editoriales independientes de alcance nacional.',
     highlights: [
-      { label: 'Museo Macro', detail: 'Arte contemporáneo argentino instalado en los antiguos silos Davis a orillas del río.' },
-      { label: 'Literatura', detail: 'Biblioteca Argentina Dr. Juan Álvarez y librerías de autor en el centro y barrio Pichincha.' },
-      { label: 'Escena', detail: 'Teatro El Círculo y la Sala Lavardén, joyas de la acústica y la programación litoraleña.' },
+      {
+        label: 'Museo Macro',
+        venueName: 'Museo de Arte Contemporáneo de Rosario (Macro)',
+        detail: 'Arte contemporáneo argentino instalado en los antiguos silos Davis a orillas del río.',
+        accessibility: {
+          wheelchairAccess: 'parcial',
+          cudAccepted: 'si',
+          includesCompanion: 'segun_cud',
+          details:
+            'El museo cuenta con ascensor para recorrer los pisos de los silos y acceso desde el parque ribereño; por su estructura industrial reciclada conviene confirmar sectores específicos.',
+          cudInstructions:
+            'Entrada gratuita presentando CUD vigente y DNI en recepción del museo.',
+          verificationNote: 'Confirmar estado operativo del ascensor de los silos antes de la visita.',
+        },
+      },
+      {
+        label: 'Literatura',
+        venueName: 'Biblioteca Argentina Dr. Juan Álvarez',
+        detail: 'Biblioteca Argentina Dr. Juan Álvarez y librerías de autor en el centro y barrio Pichincha.',
+        accessibility: {
+          wheelchairAccess: 'no_verificado',
+          cudAccepted: 'no_aplica',
+          includesCompanion: 'no_verificado',
+          details:
+            'Biblioteca pública municipal histórica; verificar previamente puerta de acceso adaptado y ascensor para salas superiores.',
+          cudInstructions: 'Acceso libre y gratuito a las salas de lectura públicas.',
+          verificationNote: 'A confirmar con la biblioteca el ingreso sin escalones.',
+        },
+      },
+      {
+        label: 'Escena',
+        venueName: 'Teatro El Círculo y Plataforma Lavardén',
+        detail: 'Teatro El Círculo y la Sala Lavardén, joyas de la acústica y la programación litoraleña.',
+        accessibility: {
+          wheelchairAccess: 'parcial',
+          cudAccepted: 'con_reserva',
+          includesCompanion: 'segun_cud',
+          details:
+            'Ambas salas históricas disponen de acceso adaptado a platea baja o niveles por ascensor, aunque los palcos altos del Teatro El Círculo presentan escaleras.',
+          cudInstructions:
+            'Gestionar el cupo con CUD de manera anticipada en la boletería de cada teatro según la normativa provincial vigente.',
+          verificationNote: 'Confirmar ubicación reservada en platea y disponibilidad de cupos por función.',
+        },
+      },
     ],
     relatedItemIds: ['lib-operacion-masacre', 'cin-zama', 'mus-artaud'],
   },
@@ -607,9 +853,50 @@ export const FEDERAL_ROUTES: FederalRoute[] = [
     overview:
       'Lejos del centralismo porteño, el norte y el oeste argentino han producido buena parte del cine más premiado del siglo XXI y las páginas fundamentales del cancionero popular, desde la zamba tucumana hasta los relatos de altura.',
     highlights: [
-      { label: 'Música', detail: 'Peñas tradicionales y Casa Natal de Mercedes Sosa en San Miguel de Tucumán.' },
-      { label: 'Cine', detail: 'Locaciones salteñas de La ciénaga y el polo audiovisual de Jujuy y Tucumán.' },
-      { label: 'Letras', detail: 'Legado poético de Manuel J. Castilla, Sara Gallardo y Liliana Bodoc en Mendoza.' },
+      {
+        label: 'Música',
+        venueName: 'Museo Casa Natal de Mercedes Sosa',
+        detail: 'Peñas tradicionales y Casa Natal de Mercedes Sosa en San Miguel de Tucumán.',
+        accessibility: {
+          wheelchairAccess: 'no_verificado',
+          cudAccepted: 'no_verificado',
+          includesCompanion: 'no_verificado',
+          details:
+            'Casa histórica patrimonial en San Miguel de Tucumán y peñas privadas con infraestructura no verificada en fuente oficial.',
+          cudInstructions:
+            'Consultar en recepción del museo o en cada peña antes de concurrir si disponen de ingreso gratuito o descuento con CUD.',
+          verificationNote: 'A confirmar con el espacio.',
+        },
+      },
+      {
+        label: 'Cine',
+        venueName: 'Espacios INCAA de Salta, Jujuy y Tucumán',
+        detail: 'Locaciones salteñas de La ciénaga y el polo audiovisual de Jujuy y Tucumán.',
+        accessibility: {
+          wheelchairAccess: 'no_verificado',
+          cudAccepted: 'si',
+          includesCompanion: 'segun_cud',
+          details:
+            'Las condiciones edilicias dependen de cada sala provincial o Espacio INCAA.',
+          cudInstructions:
+            'Las salas de la Red de Espacios INCAA suelen otorgar gratuidad o descuento presentando CUD y DNI en boletería.',
+          verificationNote: 'Confirmar accesibilidad física y disponibilidad de cupo en la sala local.',
+        },
+      },
+      {
+        label: 'Letras',
+        venueName: 'Bibliotecas y ferias del libro del NOA y Cuyo',
+        detail: 'Legado poético de Manuel J. Castilla, Sara Gallardo y Liliana Bodoc en Mendoza.',
+        accessibility: {
+          wheelchairAccess: 'no_verificado',
+          cudAccepted: 'no_aplica',
+          includesCompanion: 'no_verificado',
+          details:
+            'Bibliotecas públicas y ferias culturales con acceso general gratuito y condiciones variables por sede.',
+          cudInstructions: 'El acceso a bibliotecas y ferias provinciales suele ser libre.',
+          verificationNote: 'Confirmar accesibilidad física de la sede vigente de cada feria o ciclo.',
+        },
+      },
     ],
     relatedItemIds: ['cin-la-cienaga', 'mus-cantora', 'cin-relatos-salvajes'],
   },

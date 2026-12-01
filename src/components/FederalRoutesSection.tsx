@@ -1,14 +1,20 @@
 import { useState } from 'react';
-import { ArrowUpRight, MapPin } from 'lucide-react';
+import { Accessibility, ArrowUpRight, MapPin, Sparkles, TicketCheck } from 'lucide-react';
 import { CATEGORY_META, FEDERAL_ROUTES } from '../data/cultureCatalog';
 import { CultureItem } from '../types/culture';
+import { getCudBadgeLabel, getWheelchairLabel } from '../utils/accessibilityLabels';
 
 interface FederalRoutesSectionProps {
   allItems: CultureItem[];
   onOpenItem: (id: string) => void;
+  onOpenAccessibilityAssistant?: (spaceName: string, location: string) => void;
 }
 
-export function FederalRoutesSection({ allItems, onOpenItem }: FederalRoutesSectionProps) {
+export function FederalRoutesSection({
+  allItems,
+  onOpenItem,
+  onOpenAccessibilityAssistant,
+}: FederalRoutesSectionProps) {
   const [activeRouteId, setActiveRouteId] = useState(FEDERAL_ROUTES[0].id);
   const activeRoute = FEDERAL_ROUTES.find((r) => r.id === activeRouteId) ?? FEDERAL_ROUTES[0];
 
@@ -30,7 +36,7 @@ export function FederalRoutesSection({ allItems, onOpenItem }: FederalRoutesSect
           </div>
           <p className="text-sm text-[#3A546E] max-w-md leading-relaxed">
             Itinerarios pensados para recorrer librerías, salas de cine, teatros y museos en
-            distintas provincias argentinas.
+            distintas provincias argentinas, con referencias de accesibilidad física y CUD.
           </p>
         </div>
 
@@ -98,8 +104,39 @@ export function FederalRoutesSection({ allItems, onOpenItem }: FederalRoutesSect
                   <dt className="sm:col-span-3 text-xs font-semibold uppercase tracking-wider text-[#0B5394]">
                     {item.label}
                   </dt>
-                  <dd className="sm:col-span-9 text-sm text-[#3A546E] leading-relaxed">
-                    {item.detail}
+                  <dd className="sm:col-span-9 text-sm text-[#3A546E] leading-relaxed space-y-2">
+                    <p className="text-[#0B2239]">{item.detail}</p>
+                    {item.accessibility && (
+                      <div className="p-3 bg-[#F5F9FD] border border-[#DCEBFA] rounded-sm text-xs space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5 font-medium">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-[#C5DCF2] text-[#0B5394] rounded-sm">
+                            <Accessibility className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            <span>{getWheelchairLabel(item.accessibility.wheelchairAccess)}</span>
+                          </span>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#FFF8E7] border border-[#D99B16]/70 text-[#8A5E00] rounded-sm">
+                            <TicketCheck className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            <span>{getCudBadgeLabel(item.accessibility.cudAccepted)}</span>
+                          </span>
+                          {onOpenAccessibilityAssistant && item.venueName && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onOpenAccessibilityAssistant(
+                                  item.venueName || item.label,
+                                  activeRoute.regionName
+                                )
+                              }
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0B5394] hover:underline ml-auto cursor-pointer"
+                            >
+                              <Sparkles className="w-3 h-3 text-[#D99B16]" aria-hidden="true" />
+                              <span>Consultar con IA</span>
+                            </button>
+                          )}
+                        </div>
+                        <p className="text-[#3A546E]">{item.accessibility.details}</p>
+                        <p className="text-[#526D88]">{item.accessibility.cudInstructions}</p>
+                      </div>
+                    )}
                   </dd>
                 </div>
               ))}

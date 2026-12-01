@@ -1,7 +1,14 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { Sparkles, X } from 'lucide-react';
 import { ARGENTINE_PROVINCES, CATEGORY_META } from '../data/cultureCatalog';
-import { CultureCategory, CultureEra, CultureItem } from '../types/culture';
+import {
+  CultureCategory,
+  CultureEra,
+  CultureItem,
+  CudAcceptanceLevel,
+  WheelchairAccessLevel,
+} from '../types/culture';
+import { queryAccessibilityAssistant } from '../utils/accessibilityApi';
 
 interface SuggestModalProps {
   isOpen: boolean;
@@ -39,6 +46,13 @@ export function SuggestModal({
   const [whereToExperience, setWhereToExperience] = useState('');
   const [summary, setSummary] = useState('');
   const [pullQuote, setPullQuote] = useState('');
+
+  const [wheelchairAccess, setWheelchairAccess] = useState<WheelchairAccessLevel>('no_verificado');
+  const [cudAccepted, setCudAccepted] = useState<CudAcceptanceLevel>('no_verificado');
+  const [accessibilityDetails, setAccessibilityDetails] = useState('');
+  const [aiChecking, setAiChecking] = useState(false);
+  const [aiHint, setAiHint] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -60,6 +74,9 @@ export function SuggestModal({
       setWhereToExperience(editingItem.whereToExperience);
       setSummary(editingItem.summary);
       setPullQuote(editingItem.pullQuote ?? '');
+      setWheelchairAccess(editingItem.accessibility?.wheelchairAccess ?? 'no_verificado');
+      setCudAccepted(editingItem.accessibility?.cudAccepted ?? 'no_verificado');
+      setAccessibilityDetails(editingItem.accessibility?.details ?? '');
     } else {
       setTitle('');
       setCategory('libros');
@@ -76,7 +93,11 @@ export function SuggestModal({
       setWhereToExperience('');
       setSummary('');
       setPullQuote('');
+      setWheelchairAccess('no_verificado');
+      setCudAccepted('no_verificado');
+      setAccessibilityDetails('');
     }
+    setAiHint('');
     setError('');
   }, [isOpen, editingItem, authorProvincia]);
 
@@ -93,6 +114,38 @@ export function SuggestModal({
 
   const trimmedSummary = summary.trim();
   const summaryLength = trimmedSummary.length;
+
+  const handleAiLookup = async () => {
+    const querySpace = (whereToExperience.trim() || title.trim() || creator.trim()).slice(0, 140);
+    if (querySpace.length < 2) {
+      setAiHint('Completá el título o el espacio/sala antes de consultar con IA.');
+      return;
+    }
+
+    setAiChecking(true);
+    setAiHint('');
+    try {
+      const response = await queryAccessibilityAssistant({
+        spaceName: querySpace,
+        location: cityDetail.trim() ? `${cityDetail.trim()}, ${province}` : province,
+        category: CATEGORY_META[category].label,
+      });
+      setWheelchairAccess(response.result.movilidad_reducida);
+      setCudAccepted(response.result.acepta_cud);
+      setAccessibilityDetails(response.result.detalle_accesibilidad.slice(0, 280));
+      setAiHint(
+        `Campos completados según consulta (${response.result.fuente_o_referencia}). Podés ajustarlos antes de publicar.`
+      );
+    } catch (err) {
+      setAiHint(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo consultar la accesibilidad con IA en este momento.'
+      );
+    } finally {
+      setAiChecking(false);
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -125,6 +178,14 @@ export function SuggestModal({
 
     const prefix = CATEGORY_META[category].codePrefix;
     const cleanLocation = (cityDetail.trim() || province).slice(0, 80);
+    const cleanAccDetails = accessibilityDetails.trim().slice(0, 280);
+    const hasExplicitAccessibility =
+      wheelchairAccess !== 'no_verificado' ||
+      cudAccepted !== 'no_verificado' ||
+      cleanAccDetails.length > 0 ||
+      category === 'espacios' ||
+      category === 'teatro' ||
+      category === 'eventos';
 
     const payloadItem: CultureItem = {
       id: editingItem
@@ -147,6 +208,29 @@ export function SuggestModal({
         `Disponible en circuitos culturales, salas o librerías de ${cleanLocation}.`
       ).slice(0, 250),
       pullQuote: pullQuote.trim().slice(0, 300),
+      accessibility: hasExplicitAccessibility
+        ? {
+            wheelchairAccess,
+            cudAccepted,
+            includesCompanion:
+              cudAccepted === 'si' || cudAccepted === 'con_reserva'
+                ? 'segun_cud'
+                : 'no_verificado',
+            details:
+              cleanAccDetails ||
+              'A confirmar con el espacio sobre rampas, ascensores o sanitarios adaptados.',
+            cudInstructions:
+              cudAccepted === 'si'
+                ? 'Presentar CUD vigente y DNI en boletería o recepción.'
+                : cudAccepted === 'con_reserva'
+                  ? 'Gestionar reserva previa de cupo CUD en boletería o web oficial.'
+                  : cudAccepted === 'no_aplica'
+                    ? 'No aplica CUD (espacio de acceso libre o consulta directa).'
+                    : 'A confirmar con el espacio: consultar en boletería por modalidad CUD.',
+            verificationNote:
+              'Información aportada por la comunidad; se recomienda confirmar cupos o asistencia previa en boletería.',
+          }
+        : undefined,
       isUserSubmitted: true,
       authorUid: editingItem?.authorUid,
       authorName: (editingItem?.authorName || authorName || 'Lector argentino').slice(0, 80),
@@ -403,6 +487,82 @@ export function SuggestModal({
                 placeholder="Ej. Librerías independientes, CINE.AR, Teatro El Círculo..."
                 className="w-full px-3 py-2 text-sm bg-white border border-[#C5DCF2] rounded-sm text-[#0B2239]"
               />
+            </div>
+
+            {/* Accessibility & CUD Optional Section */}
+            <div className="p-4 bg-[#F5F9FD] border border-[#C5DCF2] rounded-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#0B5394]">
+                  Accesibilidad y CUD (opcional)
+                </p>
+                <button
+                  type="button"
+                  disabled={aiChecking}
+                  onClick={handleAiLookup}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold bg-white border border-[#0B5394] text-[#0B5394] rounded-sm hover:bg-[#EAF3FB] disabled:opacity-60 cursor-pointer"
+                >
+                  <Sparkles className="w-3 h-3 text-[#D99B16]" aria-hidden="true" />
+                  <span>{aiChecking ? 'Consultando...' : 'Consultar con IA'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="sug-wheelchair"
+                    className="block text-xs font-medium text-[#3A546E] mb-1"
+                  >
+                    Acceso para movilidad reducida
+                  </label>
+                  <select
+                    id="sug-wheelchair"
+                    value={wheelchairAccess}
+                    onChange={(e) => setWheelchairAccess(e.target.value as WheelchairAccessLevel)}
+                    className="w-full px-3 py-2 text-sm bg-white border border-[#C5DCF2] rounded-sm text-[#0B2239]"
+                  >
+                    <option value="no_verificado">No sé</option>
+                    <option value="total">Sí, total</option>
+                    <option value="parcial">Parcial</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="sug-cud" className="block text-xs font-medium text-[#3A546E] mb-1">
+                    Acepta CUD
+                  </label>
+                  <select
+                    id="sug-cud"
+                    value={cudAccepted}
+                    onChange={(e) => setCudAccepted(e.target.value as CudAcceptanceLevel)}
+                    className="w-full px-3 py-2 text-sm bg-white border border-[#C5DCF2] rounded-sm text-[#0B2239]"
+                  >
+                    <option value="no_verificado">No sé</option>
+                    <option value="si">Sí</option>
+                    <option value="con_reserva">Con reserva previa</option>
+                    <option value="no_aplica">No aplica</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="sug-acc-detail"
+                  className="block text-xs font-medium text-[#3A546E] mb-1"
+                >
+                  Detalle de rampas, ascensores o retiro con CUD (opcional)
+                </label>
+                <input
+                  id="sug-acc-detail"
+                  type="text"
+                  maxLength={280}
+                  value={accessibilityDetails}
+                  onChange={(e) => setAccessibilityDetails(e.target.value)}
+                  placeholder="Ej. Rampa en entrada principal, ascensor a salas y retiro de CUD en boletería."
+                  className="w-full px-3 py-2 text-sm bg-white border border-[#C5DCF2] rounded-sm text-[#0B2239]"
+                />
+              </div>
+
+              {aiHint && <p className="text-[11px] text-[#0B5394] leading-relaxed">{aiHint}</p>}
             </div>
 
             <div>

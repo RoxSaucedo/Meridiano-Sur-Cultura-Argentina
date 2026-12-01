@@ -65,6 +65,14 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidWheelchairAccess(val) {
+      return val in ['total', 'parcial', 'no_verificado'];
+    }
+
+    function isValidCudAccepted(val) {
+      return val in ['si', 'con_reserva', 'no_aplica', 'no_verificado'];
+    }
+
     function isValidCommunityRecommendation(data, recId) {
       return data.keys().hasAll([
           'id', 'accessionCode', 'title', 'category', 'creator', 'province',
@@ -78,6 +86,7 @@ service cloud.firestore {
           'location', 'year', 'yearLabel', 'era', 'genre', 'summary',
           'editorialEssay', 'whereToExperience', 'pullQuote', 'authorUid',
           'authorName', 'authorProvincia', 'likesCount', 'isPublic',
+          'wheelchairAccess', 'cudAccepted', 'accessibilityDetails',
           'createdAt', 'updatedAt'
         ])
         && data.id is string && data.id == recId && data.id.size() <= 80 && isValidId(data.id)
@@ -100,6 +109,9 @@ service cloud.firestore {
         && data.authorProvincia is string && data.authorProvincia.size() >= 1 && data.authorProvincia.size() <= 60
         && data.likesCount is int && data.likesCount >= 0
         && data.isPublic is bool && data.isPublic == true
+        && (!data.keys().hasAny(['wheelchairAccess']) || isValidWheelchairAccess(data.wheelchairAccess))
+        && (!data.keys().hasAny(['cudAccepted']) || isValidCudAccepted(data.cudAccepted))
+        && (!data.keys().hasAny(['accessibilityDetails']) || (data.accessibilityDetails is string && data.accessibilityDetails.size() <= 280))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -190,7 +202,8 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'title', 'category', 'creator', 'province', 'location', 'year',
               'yearLabel', 'era', 'genre', 'summary', 'editorialEssay',
-              'whereToExperience', 'pullQuote', 'updatedAt'
+              'whereToExperience', 'pullQuote', 'wheelchairAccess', 'cudAccepted',
+              'accessibilityDetails', 'updatedAt'
             ])
             && incoming().authorUid == existing().authorUid
             && incoming().authorName == existing().authorName

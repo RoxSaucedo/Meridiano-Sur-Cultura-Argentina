@@ -24,6 +24,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+import { AccessibilityAssistantModal } from './components/AccessibilityAssistantModal';
 import { AuthModal } from './components/AuthModal';
 import { CatalogSection, SortOrder, SourceFilter } from './components/CatalogSection';
 import { DossierSection } from './components/DossierSection';
@@ -45,7 +46,15 @@ import {
   logFirestoreError,
   OperationType,
 } from './firebase';
-import { CultureCategory, CultureEra, CultureItem, UserProfile } from './types/culture';
+import {
+  AccessibilityInfo,
+  CultureCategory,
+  CultureEra,
+  CultureItem,
+  CudAcceptanceLevel,
+  UserProfile,
+  WheelchairAccessLevel,
+} from './types/culture';
 
 const STORAGE_SAVED_KEY = 'meridiano_sur_saved_ids_v1';
 const STORAGE_NOTES_KEY = 'meridiano_sur_notes_v1';
@@ -60,6 +69,58 @@ function readStoredJson<T>(key: string, fallback: T): T {
   } catch {
     return fallback;
   }
+}
+
+function buildCommunityAccessibility(
+  wheelchairRaw: unknown,
+  cudRaw: unknown,
+  detailsRaw: unknown,
+  category: CultureCategory
+): AccessibilityInfo | undefined {
+  const wheelchairAccess: WheelchairAccessLevel =
+    wheelchairRaw === 'total' || wheelchairRaw === 'parcial' || wheelchairRaw === 'no_verificado'
+      ? wheelchairRaw
+      : 'no_verificado';
+
+  const cudAccepted: CudAcceptanceLevel =
+    cudRaw === 'si' ||
+    cudRaw === 'con_reserva' ||
+    cudRaw === 'no_aplica' ||
+    cudRaw === 'no_verificado'
+      ? cudRaw
+      : 'no_verificado';
+
+  const details = typeof detailsRaw === 'string' ? detailsRaw.trim().slice(0, 280) : '';
+
+  const shouldAttach =
+    wheelchairAccess !== 'no_verificado' ||
+    cudAccepted !== 'no_verificado' ||
+    details.length > 0 ||
+    category === 'espacios' ||
+    category === 'teatro' ||
+    category === 'eventos';
+
+  if (!shouldAttach) return undefined;
+
+  return {
+    wheelchairAccess,
+    cudAccepted,
+    includesCompanion:
+      cudAccepted === 'si' || cudAccepted === 'con_reserva' ? 'segun_cud' : 'no_verificado',
+    details:
+      details ||
+      'A confirmar con el espacio sobre rampas, ascensores o sanitarios adaptados.',
+    cudInstructions:
+      cudAccepted === 'si'
+        ? 'Presentar CUD vigente y DNI en boletería o recepción.'
+        : cudAccepted === 'con_reserva'
+          ? 'Gestionar reserva previa de cupo CUD en boletería o web oficial.'
+          : cudAccepted === 'no_aplica'
+            ? 'No aplica CUD (espacio de acceso libre o consulta directa).'
+            : 'A confirmar con el espacio: consultar en boletería por modalidad CUD.',
+    verificationNote:
+      'Información aportada por la comunidad; se recomienda confirmar cupos o asistencia previa en boletería.',
+  };
 }
 
 export default function App() {
@@ -92,6 +153,8 @@ export default function App() {
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [selectedCategory, setSelectedCategory] = useState<CultureCategory | 'all'>('all');
   const [selectedEra, setSelectedEra] = useState<CultureEra | 'all'>('all');
+  const [wheelchairOnly, setWheelchairOnly] = useState(false);
+  const [cudOnly, setCudOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<SortOrder>('curated');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -100,6 +163,17 @@ export default function App() {
   const [isSavedDrawerOpen, setIsSavedDrawerOpen] = useState(false);
   const [isSuggestModalOpen, setIsSuggestModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [aiAssistantState, setAiAssistantState] = useState<{
+    isOpen: boolean;
+    spaceName: string;
+    location: string;
+    category: string;
+  }>({
+    isOpen: false,
+    spaceName: '',
+    location: '',
+    category: '',
+  });
 
   const noteDebounceRef = useRef<Record<string, number>>({});
 
@@ -168,13 +242,10 @@ export default function App() {
     const profilePath = `users/${firebaseUser.uid}`;
     const privatePath = `users/${firebaseUser.uid}/private/info`;
 
-    const defaultName = (
-      firebaseUser.displayName ||
-      firebaseUser.email?.split('@')[0] ||
-      'Lector argentino'
-    )
-      .trim()
-      .slice(0, 80) || 'Lector argentino';
+    const defaultName =
+      (firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Lector argentino')
+        .trim()
+        .slice(0, 80) || 'Lector argentino';
 
     const fallbackProfile: UserProfile = {
       uid: firebaseUser.uid,
@@ -257,6 +328,7 @@ export default function App() {
         const loaded: CultureItem[] = [];
         snapshot.forEach((docSnap) => {
           const d = docSnap.data();
+          const category = (d.category as CultureCategory) || 'libros';
           loaded.push({
             id: docSnap.id,
             accessionCode: String(d.accessionCode || 'AR-COM'),
@@ -264,7 +336,7 @@ export default function App() {
             creator: String(d.creator || ''),
             year: Number(d.year || 0),
             yearLabel: typeof d.yearLabel === 'string' && d.yearLabel ? d.yearLabel : undefined,
-            category: (d.category as CultureCategory) || 'libros',
+            category,
             era: (d.era as CultureEra) || 'contemporaneo',
             genre: String(d.genre || ''),
             location: String(d.location || ''),
@@ -273,6 +345,12 @@ export default function App() {
             editorialEssay: String(d.editorialEssay || d.summary || ''),
             whereToExperience: String(d.whereToExperience || ''),
             pullQuote: typeof d.pullQuote === 'string' && d.pullQuote ? d.pullQuote : undefined,
+            accessibility: buildCommunityAccessibility(
+              d.wheelchairAccess,
+              d.cudAccepted,
+              d.accessibilityDetails,
+              category
+            ),
             isUserSubmitted: true,
             authorUid: String(d.authorUid || ''),
             authorName: String(d.authorName || ''),
@@ -383,6 +461,16 @@ export default function App() {
       if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
       if (selectedEra !== 'all' && item.era !== selectedEra) return false;
 
+      if (wheelchairOnly) {
+        const accLevel = item.accessibility?.wheelchairAccess;
+        if (accLevel !== 'total' && accLevel !== 'parcial') return false;
+      }
+
+      if (cudOnly) {
+        const cudLevel = item.accessibility?.cudAccepted;
+        if (cudLevel !== 'si' && cudLevel !== 'con_reserva') return false;
+      }
+
       if (q) {
         const haystack = [
           item.title,
@@ -394,6 +482,11 @@ export default function App() {
           item.whereToExperience,
           item.accessionCode,
           item.authorName ?? '',
+          item.accessibility?.details ?? '',
+          item.accessibility?.cudInstructions ?? '',
+          item.accessibility?.cudAccepted === 'si' || item.accessibility?.cudAccepted === 'con_reserva'
+            ? 'cud discapacidad accesible'
+            : '',
         ]
           .join(' ')
           .toLowerCase();
@@ -410,7 +503,16 @@ export default function App() {
       return [...filtered].sort((a, b) => (a.year || 9999) - (b.year || 9999));
     }
     return filtered;
-  }, [allItems, sourceFilter, selectedCategory, selectedEra, searchQuery, sortOrder]);
+  }, [
+    allItems,
+    sourceFilter,
+    selectedCategory,
+    selectedEra,
+    wheelchairOnly,
+    cudOnly,
+    searchQuery,
+    sortOrder,
+  ]);
 
   const activeItem = useMemo(
     () => allItems.find((item) => item.id === activeItemId) ?? null,
@@ -766,6 +868,8 @@ export default function App() {
         setSourceFilter('all');
         setSelectedCategory(newItem.category);
         setSelectedEra('all');
+        setWheelchairOnly(false);
+        setCudOnly(false);
         setSearchQuery('');
         const catalogEl = document.getElementById('catalogo');
         if (catalogEl) {
@@ -775,14 +879,10 @@ export default function App() {
       }
 
       const recPath = `community_recommendations/${newItem.id}`;
-      const authorDisplay = (
-        profile?.displayName ||
-        user.displayName ||
-        user.email?.split('@')[0] ||
-        'Lector argentino'
-      )
-        .trim()
-        .slice(0, 80) || 'Lector argentino';
+      const authorDisplay =
+        (profile?.displayName || user.displayName || user.email?.split('@')[0] || 'Lector argentino')
+          .trim()
+          .slice(0, 80) || 'Lector argentino';
       const authorProv = (profile?.provincia || newItem.province || 'Argentina').slice(0, 60);
 
       try {
@@ -802,6 +902,9 @@ export default function App() {
           editorialEssay: newItem.editorialEssay,
           whereToExperience: newItem.whereToExperience,
           pullQuote: newItem.pullQuote ?? '',
+          wheelchairAccess: newItem.accessibility?.wheelchairAccess ?? 'no_verificado',
+          cudAccepted: newItem.accessibility?.cudAccepted ?? 'no_verificado',
+          accessibilityDetails: (newItem.accessibility?.details ?? '').slice(0, 280),
           authorUid: user.uid,
           authorName: authorDisplay,
           authorProvincia: authorProv,
@@ -814,6 +917,8 @@ export default function App() {
         setSourceFilter('all');
         setSelectedCategory(newItem.category);
         setSelectedEra('all');
+        setWheelchairOnly(false);
+        setCudOnly(false);
         setSearchQuery('');
         const catalogEl = document.getElementById('catalogo');
         if (catalogEl) {
@@ -853,6 +958,9 @@ export default function App() {
           editorialEssay: updated.editorialEssay,
           whereToExperience: updated.whereToExperience,
           pullQuote: updated.pullQuote ?? '',
+          wheelchairAccess: updated.accessibility?.wheelchairAccess ?? 'no_verificado',
+          cudAccepted: updated.accessibility?.cudAccepted ?? 'no_verificado',
+          accessibilityDetails: (updated.accessibility?.details ?? '').slice(0, 280),
           updatedAt: serverTimestamp(),
         });
       } catch (error) {
@@ -894,6 +1002,8 @@ export default function App() {
     setSourceFilter('all');
     setSelectedCategory('all');
     setSelectedEra('all');
+    setWheelchairOnly(false);
+    setCudOnly(false);
     setSearchQuery('');
     setSortOrder('curated');
   };
@@ -906,6 +1016,19 @@ export default function App() {
   const handleOpenEdit = (item: CultureItem) => {
     setEditingItem(item);
     setIsSuggestModalOpen(true);
+  };
+
+  const handleOpenAccessibilityAssistant = (
+    spaceName = '',
+    location = '',
+    category = ''
+  ) => {
+    setAiAssistantState({
+      isOpen: true,
+      spaceName,
+      location,
+      category,
+    });
   };
 
   const activeDisplayName = user
@@ -948,6 +1071,10 @@ export default function App() {
           onCategoryChange={setSelectedCategory}
           selectedEra={selectedEra}
           onEraChange={setSelectedEra}
+          wheelchairOnly={wheelchairOnly}
+          onToggleWheelchairOnly={() => setWheelchairOnly((prev) => !prev)}
+          cudOnly={cudOnly}
+          onToggleCudOnly={() => setCudOnly((prev) => !prev)}
           sortOrder={sortOrder}
           onSortChange={setSortOrder}
           searchQuery={searchQuery}
@@ -961,10 +1088,17 @@ export default function App() {
           onEditItem={handleOpenEdit}
           onDeleteItem={handleDeleteCommunityItem}
           onOpenSuggest={handleOpenPublish}
+          onOpenAccessibilityAssistant={() => handleOpenAccessibilityAssistant()}
           onResetFilters={handleResetFilters}
         />
 
-        <FederalRoutesSection allItems={allItems} onOpenItem={(id) => setActiveItemId(id)} />
+        <FederalRoutesSection
+          allItems={allItems}
+          onOpenItem={(id) => setActiveItemId(id)}
+          onOpenAccessibilityAssistant={(spaceName, location) =>
+            handleOpenAccessibilityAssistant(spaceName, location)
+          }
+        />
       </main>
 
       <Footer
@@ -989,6 +1123,9 @@ export default function App() {
         onDeleteCommunityItem={handleDeleteCommunityItem}
         onSelectRelated={(id) => setActiveItemId(id)}
         onOpenAuth={() => setIsAuthModalOpen(true)}
+        onOpenAccessibilityAssistant={(spaceName, location, category) =>
+          handleOpenAccessibilityAssistant(spaceName, location, category)
+        }
         onClose={() => setActiveItemId(null)}
       />
 
@@ -1018,6 +1155,19 @@ export default function App() {
         onOpenAuth={() => setIsAuthModalOpen(true)}
         onPublishRecommendation={handlePublishRecommendation}
         onUpdateRecommendation={handleUpdateRecommendation}
+      />
+
+      <AccessibilityAssistantModal
+        isOpen={aiAssistantState.isOpen}
+        initialSpace={aiAssistantState.spaceName}
+        initialLocation={aiAssistantState.location}
+        initialCategory={aiAssistantState.category}
+        onClose={() =>
+          setAiAssistantState((prev) => ({
+            ...prev,
+            isOpen: false,
+          }))
+        }
       />
 
       <AuthModal

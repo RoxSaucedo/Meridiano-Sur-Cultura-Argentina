@@ -70,7 +70,9 @@ export function ItemDetailModal({
 
   const catMeta = CATEGORY_META[item.category];
   const isCommunity = Boolean(item.isUserSubmitted);
-  const isOwnContribution = Boolean(currentUserUid && item.authorUid === currentUserUid);
+  const isOwnContribution = Boolean(
+    (currentUserUid && item.authorUid === currentUserUid) || item.authorUid === 'local'
+  );
   const displayYear = item.yearLabel || (item.year > 0 ? String(item.year) : 'Período abierto');
   const acc = item.accessibility;
 

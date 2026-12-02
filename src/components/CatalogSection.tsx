@@ -345,7 +345,9 @@ export function CatalogSection({
               const isSaved = savedIds.includes(item.id);
               const isLiked = likedIds.includes(item.id);
               const isCommunity = Boolean(item.isUserSubmitted);
-              const isOwner = Boolean(currentUserUid && item.authorUid === currentUserUid);
+              const isOwner = Boolean(
+                (currentUserUid && item.authorUid === currentUserUid) || item.authorUid === 'local'
+              );
               const catMeta = CATEGORY_META[item.category];
               const displayYear = item.yearLabel || (item.year > 0 ? String(item.year) : null);
               const acc = item.accessibility;

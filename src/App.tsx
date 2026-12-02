@@ -60,6 +60,7 @@ const STORAGE_SAVED_KEY = 'meridiano_sur_saved_ids_v1';
 const STORAGE_NOTES_KEY = 'meridiano_sur_notes_v1';
 const STORAGE_LOCAL_PROFILE_KEY = 'meridiano_sur_local_profile_v1';
 const STORAGE_LOCAL_RECS_KEY = 'meridiano_sur_local_recs_v1';
+const SESSION_REDIRECT_FLAG = 'meridiano_sur_auth_redirect';
 
 function readStoredJson<T>(key: string, fallback: T): T {
   try {
@@ -176,6 +177,7 @@ export default function App() {
   });
 
   const noteDebounceRef = useRef<Record<string, number>>({});
+  const pendingDisplayNameRef = useRef<string | null>(null);
 
   const isCloudAuthenticated = Boolean(user);
   const isAuthenticated = Boolean(user || localProfile);
@@ -220,14 +222,41 @@ export default function App() {
   // Complete Google signInWithRedirect flow if returning from redirect
   useEffect(() => {
     let active = true;
+    const hadPendingRedirect = (() => {
+      try {
+        return window.sessionStorage.getItem(SESSION_REDIRECT_FLAG) === '1';
+      } catch {
+        return false;
+      }
+    })();
+
     getRedirectResult(auth)
       .then((result) => {
+        try {
+          window.sessionStorage.removeItem(SESSION_REDIRECT_FLAG);
+        } catch {
+          // Ignore storage errors
+        }
         if (!active) return;
         if (result?.user) {
           setAuthError(null);
+        } else if (hadPendingRedirect && !auth.currentUser) {
+          setAuthError({
+            code: 'auth/redirect-cancelled-or-blocked',
+            rawMessage: 'getRedirectResult returned null after redirect attempt.',
+            isEnvironmentBlocked: true,
+            message:
+              'La redirección de Google volvió sin sesión activa (puede ocurrir si el navegador bloquea cookies de terceros o si cerraste la pantalla de Google). Probá con Correo y Contraseña o continuá con un perfil local.',
+          });
+          setIsAuthModalOpen(true);
         }
       })
       .catch((error) => {
+        try {
+          window.sessionStorage.removeItem(SESSION_REDIRECT_FLAG);
+        } catch {
+          // Ignore storage errors
+        }
         if (!active) return;
         setAuthError(formatFirebaseAuthError(error));
         setIsAuthModalOpen(true);
@@ -242,8 +271,16 @@ export default function App() {
     const profilePath = `users/${firebaseUser.uid}`;
     const privatePath = `users/${firebaseUser.uid}/private/info`;
 
+    const pendingName = pendingDisplayNameRef.current;
+    pendingDisplayNameRef.current = null;
+
     const defaultName =
-      (firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Lector argentino')
+      (
+        pendingName ||
+        firebaseUser.displayName ||
+        firebaseUser.email?.split('@')[0] ||
+        'Lector argentino'
+      )
         .trim()
         .slice(0, 80) || 'Lector argentino';
 
@@ -261,9 +298,16 @@ export default function App() {
 
       if (profileSnap.exists()) {
         const data = profileSnap.data();
+        const resolvedName = pendingName || String(data.displayName || defaultName);
+        if (pendingName && pendingName !== data.displayName) {
+          await updateDoc(profileRef, {
+            displayName: pendingName,
+            updatedAt: serverTimestamp(),
+          });
+        }
         setProfile({
           uid: firebaseUser.uid,
-          displayName: String(data.displayName || defaultName),
+          displayName: resolvedName,
           provincia: String(data.provincia || 'CABA'),
           disciplinaFavorita: (data.disciplinaFavorita as CultureCategory) || 'libros',
           bioBreve: String(data.bioBreve || ''),
@@ -310,6 +354,7 @@ export default function App() {
         return;
       }
 
+      setAuthError(null);
       await ensureUserProfile(firebaseUser);
     });
 
@@ -550,11 +595,20 @@ export default function App() {
           diagnostic.code !== 'auth/unauthorized-domain' &&
           diagnostic.code !== 'auth/popup-closed-by-user')
       ) {
-        setAuthError(diagnostic);
         try {
+          try {
+            window.sessionStorage.setItem(SESSION_REDIRECT_FLAG, '1');
+          } catch {
+            // Ignore storage errors
+          }
           await signInWithRedirect(auth, googleProvider);
           return;
         } catch (redirectError) {
+          try {
+            window.sessionStorage.removeItem(SESSION_REDIRECT_FLAG);
+          } catch {
+            // Ignore storage errors
+          }
           setAuthError(formatFirebaseAuthError(redirectError));
         }
       } else {
@@ -570,28 +624,23 @@ export default function App() {
       setAuthLoading(true);
       setAuthError(null);
       setDbError(null);
+      const cleanName = displayNameInput?.trim().slice(0, 80) || '';
+      pendingDisplayNameRef.current = cleanName || null;
+
       try {
         const credential = await createUserWithEmailAndPassword(auth, email, password);
-        if (displayNameInput) {
-          const cleanName = displayNameInput.trim().slice(0, 80);
-          if (cleanName) {
-            await updateProfile(credential.user, { displayName: cleanName });
-            setProfile((prev) => ({
-              uid: credential.user.uid,
-              displayName: cleanName,
-              provincia: prev?.provincia ?? 'CABA',
-              disciplinaFavorita: prev?.disciplinaFavorita ?? 'libros',
-              bioBreve: prev?.bioBreve ?? '',
-            }));
-            await updateDoc(doc(db, 'users', credential.user.uid), {
-              displayName: cleanName,
-              updatedAt: serverTimestamp(),
-            }).catch(() => {
-              // ensureUserProfile handles initial creation if doc does not exist yet
-            });
-          }
+        if (cleanName) {
+          await updateProfile(credential.user, { displayName: cleanName }).catch(() => {});
+          setProfile((prev) => ({
+            uid: credential.user.uid,
+            displayName: cleanName,
+            provincia: prev?.provincia ?? 'CABA',
+            disciplinaFavorita: prev?.disciplinaFavorita ?? 'libros',
+            bioBreve: prev?.bioBreve ?? '',
+          }));
         }
       } catch (error) {
+        pendingDisplayNameRef.current = null;
         setAuthError(formatFirebaseAuthError(error));
       } finally {
         setAuthLoading(false);
@@ -974,6 +1023,8 @@ export default function App() {
 
   const handleDeleteCommunityItem = useCallback(
     async (itemId: string) => {
+      setLocalSavedIds((prev) => prev.filter((id) => id !== itemId));
+
       if (localDrafts.some((d) => d.id === itemId) || !user) {
         setLocalDrafts((prev) => prev.filter((item) => item.id !== itemId));
         return;
@@ -1048,6 +1099,36 @@ export default function App() {
         onOpenSuggest={handleOpenPublish}
         onOpenAuth={() => setIsAuthModalOpen(true)}
       />
+
+      {dbError && (
+        <div
+          role="alert"
+          className="bg-[#FFF8E7] border-b border-[#D99B16] px-4 sm:px-8 py-2.5 text-xs text-[#8A5E00]"
+        >
+          <div className="max-w-[1200px] mx-auto flex flex-wrap items-center justify-between gap-3">
+            <p className="leading-relaxed">
+              <strong className="font-semibold">Aviso de sincronización ({dbError.code}):</strong>{' '}
+              {dbError.message}
+            </p>
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsAuthModalOpen(true)}
+                className="font-semibold underline underline-offset-4 cursor-pointer"
+              >
+                Ver detalle
+              </button>
+              <button
+                type="button"
+                onClick={() => setDbError(null)}
+                className="font-medium hover:text-[#0B2239] cursor-pointer"
+              >
+                Ocultar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <main className="flex-1">
         <EditorialHero
@@ -1131,7 +1212,8 @@ export default function App() {
 
       <SavedListDrawer
         isOpen={isSavedDrawerOpen}
-        isAuthenticated={isCloudAuthenticated}
+        isAuthenticated={isAuthenticated}
+        isCloudAuthenticated={isCloudAuthenticated && !dbError}
         savedItems={savedItems}
         notesMap={notesMap}
         onClose={() => setIsSavedDrawerOpen(false)}

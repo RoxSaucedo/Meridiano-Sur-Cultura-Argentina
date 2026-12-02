@@ -6,6 +6,7 @@ import { CultureItem } from '../types/culture';
 interface SavedListDrawerProps {
   isOpen: boolean;
   isAuthenticated: boolean;
+  isCloudAuthenticated?: boolean;
   savedItems: CultureItem[];
   notesMap: Record<string, string>;
   onClose: () => void;
@@ -18,6 +19,7 @@ interface SavedListDrawerProps {
 export function SavedListDrawer({
   isOpen,
   isAuthenticated,
+  isCloudAuthenticated = false,
   savedItems,
   notesMap,
   onClose,
@@ -46,7 +48,8 @@ export function SavedListDrawer({
       '====================================',
       ...savedItems.map((item, idx) => {
         const note = notesMap[item.id]?.trim();
-        return `${idx + 1}. [${CATEGORY_META[item.category].label}] ${item.title} — ${item.creator} (${item.yearLabel ?? item.year})\n   Dónde: ${item.whereToExperience}${note ? `\n   Nota: ${note}` : ''}`;
+        const yearDisplay = item.yearLabel || (item.year > 0 ? String(item.year) : 'Actual');
+        return `${idx + 1}. [${CATEGORY_META[item.category].label}] ${item.title} — ${item.creator} (${yearDisplay})\n   Dónde: ${item.whereToExperience}${note ? `\n   Nota: ${note}` : ''}`;
       }),
     ];
     try {
@@ -96,9 +99,11 @@ export function SavedListDrawer({
           </button>
         </div>
 
-        {!isAuthenticated && (
+        {!isCloudAuthenticated && (
           <div className="px-6 py-3 bg-[#EAF3FB] border-b border-[#C5DCF2] flex items-center justify-between gap-3 text-xs">
-            <span className="text-[#3A546E]">Guardado en este navegador.</span>
+            <span className="text-[#3A546E]">
+              {isAuthenticated ? 'Modo local: guardado en este navegador.' : 'Guardado en este navegador.'}
+            </span>
             <button
               type="button"
               onClick={() => {
@@ -107,7 +112,7 @@ export function SavedListDrawer({
               }}
               className="font-semibold text-[#0B5394] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Crear cuenta gratis
+              {isAuthenticated ? 'Conectar nube' : 'Crear cuenta gratis'}
             </button>
           </div>
         )}
@@ -125,13 +130,14 @@ export function SavedListDrawer({
             <ul className="divide-y divide-[#DCEBFA]">
               {savedItems.map((item) => {
                 const note = notesMap[item.id]?.trim();
+                const yearDisplay = item.yearLabel || (item.year > 0 ? String(item.year) : 'Actual');
                 return (
                   <li key={item.id} className="py-4 flex items-start justify-between gap-4">
                     <div className="min-w-0">
                       <p className="text-xs text-[#0B5394] font-medium">
                         {CATEGORY_META[item.category].singular} ·{' '}
                         <span className="font-mono tabular-nums text-[#526D88]">
-                          {item.yearLabel ?? item.year}
+                          {yearDisplay}
                         </span>
                       </p>
                       <button

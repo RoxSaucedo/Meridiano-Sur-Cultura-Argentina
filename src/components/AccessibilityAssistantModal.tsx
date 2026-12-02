@@ -11,6 +11,8 @@ import {
   TicketCheck,
   X,
 } from 'lucide-react';
+import { FEDERAL_ROUTES, INITIAL_CATALOG } from '../data/cultureCatalog';
+import { AccessibilityInfo } from '../types/culture';
 import {
   AccessibilityCheckResponse,
   queryAccessibilityAssistant,
@@ -100,6 +102,39 @@ export function AccessibilityAssistantModal({
       setCopiedJson(false);
     }
   };
+
+  const localArchiveMatch: { title: string; location: string; accessibility: AccessibilityInfo } | null = (() => {
+    const q = spaceName.trim().toLowerCase();
+    if (q.length < 3 || !error) return null;
+
+    for (const item of INITIAL_CATALOG) {
+      if (!item.accessibility) continue;
+      const haystack = `${item.title} ${item.whereToExperience} ${item.location}`.toLowerCase();
+      if (haystack.includes(q)) {
+        return {
+          title: item.title,
+          location: item.location !== item.province ? `${item.location}, ${item.province}` : item.province,
+          accessibility: item.accessibility,
+        };
+      }
+    }
+
+    for (const route of FEDERAL_ROUTES) {
+      for (const h of route.highlights) {
+        if (!h.accessibility) continue;
+        const haystack = `${h.venueName ?? ''} ${h.detail}`.toLowerCase();
+        if (haystack.includes(q)) {
+          return {
+            title: h.venueName || h.label,
+            location: route.regionName,
+            accessibility: h.accessibility,
+          };
+        }
+      }
+    }
+
+    return null;
+  })();
 
   return (
     <div
@@ -203,12 +238,38 @@ export function AccessibilityAssistantModal({
           </form>
 
           {error && (
-            <div
-              role="alert"
-              className="p-3.5 text-xs bg-[#FEE2E2]/70 border border-[#FCA5A5] text-[#991B1B] rounded-sm flex items-start gap-2"
-            >
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <p className="leading-relaxed">{error}</p>
+            <div className="space-y-3">
+              <div
+                role="alert"
+                className="p-3.5 text-xs bg-[#FEE2E2]/70 border border-[#FCA5A5] text-[#991B1B] rounded-sm flex items-start gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <p className="leading-relaxed">{error}</p>
+              </div>
+
+              {localArchiveMatch && (
+                <div className="border border-[#C5DCF2] bg-[#F5F9FD] rounded-sm p-4 space-y-2 text-xs">
+                  <p className="font-semibold uppercase tracking-wider text-[#0B5394]">
+                    Referencia curatorial en el archivo local ({localArchiveMatch.location})
+                  </p>
+                  <p className="font-serif text-lg font-semibold text-[#0B2239]">
+                    {localArchiveMatch.title}
+                  </p>
+                  <p className="font-medium text-[#0B2239]">
+                    {getWheelchairLabel(localArchiveMatch.accessibility.wheelchairAccess)} ·{' '}
+                    {getCudLabel(localArchiveMatch.accessibility.cudAccepted)}
+                  </p>
+                  <p className="text-[#3A546E] leading-relaxed">
+                    {localArchiveMatch.accessibility.details}
+                  </p>
+                  <p className="text-[#3A546E] leading-relaxed">
+                    {localArchiveMatch.accessibility.cudInstructions}
+                  </p>
+                  <p className="text-[11px] text-[#8A5E00] bg-[#FFF8E7] border border-[#D99B16]/50 px-2.5 py-1.5 rounded-sm">
+                    {localArchiveMatch.accessibility.verificationNote}
+                  </p>
+                </div>
+              )}
             </div>
           )}
 

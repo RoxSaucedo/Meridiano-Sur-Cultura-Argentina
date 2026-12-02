@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { ARGENTINE_PROVINCES, CATEGORY_META } from '../data/cultureCatalog';
+import { extractFirebaseError } from '../firebase';
 import {
   CultureCategory,
   CultureEra,
@@ -63,7 +64,9 @@ export function SuggestModal({
       setCategory(editingItem.category);
       setCreator(editingItem.creator);
       setProvince(
-        ARGENTINE_PROVINCES.includes(editingItem.province) ? editingItem.province : 'CABA'
+        editingItem.province === 'Nacional' || ARGENTINE_PROVINCES.includes(editingItem.province)
+          ? editingItem.province
+          : 'CABA'
       );
       setCityDetail(editingItem.location !== editingItem.province ? editingItem.location : '');
       setYearPeriod(
@@ -247,8 +250,15 @@ export function SuggestModal({
         await onPublishRecommendation(payloadItem);
       }
       onClose();
-    } catch {
-      setError('No se pudo guardar la recomendación en este momento. Verificá tu conexión.');
+    } catch (err) {
+      const { code, rawMessage } = extractFirebaseError(err);
+      if (code === 'permission-denied') {
+        setError(
+          `Firestore rechazó la publicación (${code}). Revisá tu sesión o reglas de seguridad.`
+        );
+      } else {
+        setError(`No se pudo guardar la recomendación (${code}): ${rawMessage}`);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -423,6 +433,7 @@ export function SuggestModal({
                       {prov}
                     </option>
                   ))}
+                  <option value="Nacional">Todo el país (Nacional)</option>
                 </select>
               </div>
 

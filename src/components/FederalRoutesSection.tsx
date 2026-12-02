@@ -160,7 +160,7 @@ export function FederalRoutesSection({
                     <p className="text-xs text-[#0B5394] font-medium">
                       {CATEGORY_META[item.category].singular} ·{' '}
                       <span className="font-mono tabular-nums text-[#526D88]">
-                        {item.yearLabel ?? item.year}
+                        {item.yearLabel || (item.year > 0 ? item.year : 'Actual')}
                       </span>
                     </p>
                     <p className="mt-1 font-serif text-lg font-semibold text-[#0B2239] group-hover:text-[#0B5394] transition-colors leading-snug">

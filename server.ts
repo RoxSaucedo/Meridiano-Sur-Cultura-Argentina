@@ -136,6 +136,26 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '64kb' }));
 
+  app.use('/api', (req, res, next) => {
+    const origin = req.headers.origin;
+    if (
+      origin &&
+      (origin === 'https://roxsaucedo.github.io' ||
+        origin.startsWith('http://localhost:') ||
+        origin.startsWith('http://127.0.0.1:'))
+    ) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.post('/api/accessibility/check', async (req, res) => {
     const body = (req.body ?? {}) as {
       spaceName?: unknown;
@@ -207,7 +227,19 @@ async function startServer() {
             responseSchema: ACCESSIBILITY_SCHEMA,
           },
         });
-      } catch {
+      } catch (primaryError) {
+        const primaryMsg =
+          primaryError instanceof Error ? primaryError.message : String(primaryError);
+        const isSchemaIncompatibility =
+          primaryMsg.includes('400') ||
+          primaryMsg.includes('INVALID_ARGUMENT') ||
+          primaryMsg.toLowerCase().includes('schema') ||
+          primaryMsg.toLowerCase().includes('response_mime_type');
+
+        if (!isSchemaIncompatibility) {
+          throw primaryError;
+        }
+
         // Fallback when search grounding and responseSchema cannot be combined cleanly
         response = await ai.models.generateContent({
           model: 'gemini-4-hydrogen',
@@ -263,6 +295,23 @@ async function startServer() {
         error instanceof Error && error.message
           ? error.message
           : 'Error consultando el servicio de Gemini.';
+
+      if (message.includes('429') || message.includes('RESOURCE_EXHAUSTED')) {
+        res.status(429).json({
+          error:
+            'Se alcanzó temporalmente el límite de consultas de la API de Gemini (429 RESOURCE_EXHAUSTED). Intentá nuevamente en unos minutos o verificá la cuota en Settings > Secrets.',
+        });
+        return;
+      }
+
+      if (message.includes('403') || message.includes('PERMISSION_DENIED') || message.includes('API_KEY_INVALID')) {
+        res.status(403).json({
+          error:
+            'La clave de Gemini no tiene permisos válidos o es incorrecta. Revisala en Settings > Secrets.',
+        });
+        return;
+      }
+
       res.status(502).json({
         error: `No se pudo completar la consulta de accesibilidad y CUD (${message}).`,
       });

@@ -11,17 +11,27 @@ export async function queryAccessibilityAssistant(params: {
   location?: string;
   category?: string;
 }): Promise<AccessibilityCheckResponse> {
-  const response = await fetch('/api/accessibility/check', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      spaceName: params.spaceName.trim(),
-      location: params.location?.trim() ?? '',
-      category: params.category?.trim() ?? '',
-    }),
-  });
+  const apiBase = (import.meta.env.VITE_ACCESSIBILITY_API_URL || '').replace(/\/+$/, '');
+  const endpoint = `${apiBase}/api/accessibility/check`;
+
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        spaceName: params.spaceName.trim(),
+        location: params.location?.trim() ?? '',
+        category: params.category?.trim() ?? '',
+      }),
+    });
+  } catch {
+    throw new Error(
+      'No se pudo conectar con el servidor de consulta IA. Verificá tu conexión o usá el catálogo curatorial verificado.'
+    );
+  }
 
   const contentType = response.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) {

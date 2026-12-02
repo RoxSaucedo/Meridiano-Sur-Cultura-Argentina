@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 
 interface EditorialImageProps {
@@ -17,6 +17,10 @@ export function EditorialImage({
   fallbackSubtitle = 'Meridiano Sur',
 }: EditorialImageProps) {
   const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    setHasError(false);
+  }, [src]);
 
   if (hasError || !src) {
     return (

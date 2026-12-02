@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Meridiano Sur">
+  <defs>
+    <style>
+      .badge-bg { fill: #0B5394; }
+      .badge-ring { stroke: #74ACDF; }
+      @media (prefers-color-scheme: dark) {
+        .badge-bg { fill: #0B2239; }
+        .badge-ring { stroke: #6CB4EE; }
+      }
+    </style>
+  </defs>
+
+  <!-- High-contrast rounded badge with albiceleste border -->
+  <rect class="badge-bg badge-ring" x="2.5" y="2.5" width="59" height="59" rx="14" stroke-width="3" />
+
+  <!-- Top & bottom subtle meridian ticks -->
+  <line x1="11" y1="32" x2="17" y2="32" stroke="#74ACDF" stroke-width="3" stroke-linecap="round" />
+  <line x1="47" y1="32" x2="53" y2="32" stroke="#74ACDF" stroke-width="3" stroke-linecap="round" />
+
+  <!-- Outer meridian compass ring -->
+  <circle cx="32" cy="32" r="19" fill="none" stroke="#EAF3FB" stroke-width="3" stroke-dasharray="23 7" stroke-dashoffset="-3.5" />
+
+  <!-- North needle (celeste) -->
+  <polygon points="32,9 38.5,31 25.5,31" fill="#74ACDF" />
+
+  <!-- South needle (white - Meridiano Sur) -->
+  <polygon points="32,55 38.5,33 25.5,33" fill="#FFFFFF" />
+
+  <!-- Sol de Mayo central emblem with crisp halo matching background -->
+  <circle class="badge-bg" cx="32" cy="32" r="9.5" />
+  <circle cx="32" cy="32" r="7" fill="#F5B727" stroke="#D99B16" stroke-width="1.2" />
+  <circle cx="32" cy="32" r="2.6" fill="#D99B16" />
+</svg>
